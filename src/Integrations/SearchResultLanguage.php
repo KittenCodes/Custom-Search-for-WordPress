@@ -1,9 +1,17 @@
 <?php
 namespace SO\CustomSearch\Integrations;
 
-/** Decorate only fallback posts in the native main search loop, not menus or widgets. */
+/** Decorate only server-validated fallback result loops, including Grid Builder AJAX. */
 final class SearchResultLanguage
 {
+    private static ?\WeakMap $matches = null;
+
+    public static function remember(\WP_Query $query, array $matches): void
+    {
+        self::$matches ??= new \WeakMap();
+        self::$matches[$query] = $matches;
+    }
+
     public function register(): void
     {
         add_filter('the_title', [$this, 'title'], 99, 2);
@@ -15,10 +23,10 @@ final class SearchResultLanguage
     private function match(int $postId): ?array
     {
         global $wp_query;
-        if (is_admin() || !$wp_query instanceof \WP_Query || !$wp_query->is_main_query()
-            || !$wp_query->is_search() || !$wp_query->in_the_loop
+        if (!$wp_query instanceof \WP_Query || !isset(self::$matches[$wp_query])
+            || !$wp_query->in_the_loop
             || (int) ($wp_query->post->ID ?? 0) !== $postId) { return null; }
-        return ((array) $wp_query->get('_socs_fallback_matches'))[$postId] ?? null;
+        return self::$matches[$wp_query][$postId] ?? null;
     }
 
     public function title(string $title, int $postId): string

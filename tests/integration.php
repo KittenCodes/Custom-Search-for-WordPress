@@ -169,6 +169,43 @@ try {
         $assert($dictionaryReads === 0, 'Cross-language search does not scan TranslatePress dictionaries');
         $crossNative = $native(['s' => 'faciliter Access Consciousness']);
         $assert((int) $crossNative->found_posts === 2 && $crossNative->get('_socs_fallback_matches'), 'Existing WordPress forms use the language fallback');
+        if (function_exists('wpgb_get_unfiltered_query_vars')) {
+            $gridVars = wpgb_get_unfiltered_query_vars();
+            $assert(($gridVars['_socs_grid_search'] ?? '') === '1' && count($gridVars['post__in'] ?? []) === 2, 'Grid Builder captures indexed matches before calculating facets');
+            $gridIds = WP_Grid_Builder\Includes\Helpers::get_post_ids($gridVars, -1);
+            $assert(count($gridIds) === 2 && !array_diff($gridIds, [$first, $second]), 'Grid Builder facet counts see cross-language matches');
+            $filteredVars = array_merge($gridVars, ['post__in' => [$second], 'posts_per_page' => 10]);
+            $gridFiltered = new WP_Query($filteredVars);
+            $assert(array_column($gridFiltered->posts, 'ID') === [$second], 'Grid Builder selected facet constraints are preserved');
+            $assert(!(new WP_Query(array_merge($gridVars, ['post__in' => [0]])))->posts, 'An empty facet intersection cannot broaden results');
+            $assert(!(new WP_Query(array_merge($gridVars, ['post_type' => 'post'])))->posts, 'Grid Builder cannot include deselected post types');
+            $g1 = new WP_Query(array_merge($gridVars, ['posts_per_page' => 1, 'paged' => 1]));
+            $g2 = new WP_Query(array_merge($gridVars, ['posts_per_page' => 1, 'paged' => 2]));
+            $assert($g1->found_posts == 2 && $g2->found_posts == 2 && $g1->posts[0]->ID !== $g2->posts[0]->ID, 'Grid Builder clones retain pagination and totals');
+            add_filter('socs_can_view_post', $denyCross, 10, 2);
+            try {
+                $assert(!(new WP_Query($filteredVars))->posts, 'Cloned facet queries recheck access instead of trusting supplied IDs');
+            } finally { remove_filter('socs_can_view_post', $denyCross, 10); }
+            $GLOBALS['TRP_LANGUAGE'] = 'fr_FR';
+            try {
+                $clone = new WP_Query($gridVars);
+                $assert($clone->get('_socs_search_language') === 'en_US' && $clone->get('_socs_fallback_matches'), 'Facet refresh keeps the originating search language');
+            } finally { $GLOBALS['TRP_LANGUAGE'] = 'en_US'; }
+            $savedGridQuery = $GLOBALS['wp_query']; $savedGridPost = $GLOBALS['post'] ?? null;
+            try {
+                $GLOBALS['wp_query'] = $gridFiltered;
+                $gridFiltered->the_post();
+                $match = $gridFiltered->get('_socs_fallback_matches')[$second];
+                $assert(str_contains(get_the_title(), '[' . (new TranslatePress())->label($match['language']) . ']'), 'AJAX result loops retain translated titles');
+                $assert(get_permalink() === (new TranslatePress())->url($second, $match['language']), 'AJAX result loops retain translated links');
+            } finally { $GLOBALS['wp_query'] = $savedGridQuery; $GLOBALS['post'] = $savedGridPost; }
+            $fixtureSettings['native_search'] = false;
+            try { $assert(!(new WP_Query($gridVars))->posts, 'Disabling native search also disables the Grid Builder bridge'); }
+            finally { $fixtureSettings['native_search'] = true; }
+            $assert(!(new WP_Query(['s' => 'faciliter Access Consciousness', 'post_type' => 'socs_fixture']))->posts, 'Unmarked secondary searches remain untouched with Grid Builder active');
+            $gridFiltered->query(array_merge($gridVars, ['s' => 'nothingmatcheszzxyz']));
+            $assert(!$gridFiltered->posts, 'Reusing a query object recalculates matches');
+        }
         $savedQuery = $GLOBALS['wp_query']; $savedMain = $GLOBALS['wp_the_query']; $savedPost = $GLOBALS['post'] ?? null;
         try {
             $GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] = $crossNative;

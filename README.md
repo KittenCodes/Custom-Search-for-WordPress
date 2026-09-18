@@ -11,7 +11,7 @@ Prototype by [Phe Ledwell / WinuSoft](https://winusoft.co.uk). Test on staging b
 3. In **Settings**, choose the post types, ACF fields and content sources to search, then save.
 4. Check indexing progress in **Overview** and try a query in **Search tester**. You can close the dashboard while indexing runs.
 
-Existing WordPress search forms work automatically, using your theme's results page. Custom AJAX searches and filters may need a separate integration.
+Existing WordPress search forms work automatically, using your theme's results page. WP Grid Builder filters attached to these results also work with translated matches, including post-type filtering. Other custom AJAX searches may need a separate integration.
 
 For an optional standalone form, enable **Enable the optional public endpoint and search form** in Settings and add `[custom_search]` to a page.
 

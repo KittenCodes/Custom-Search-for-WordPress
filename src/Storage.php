@@ -6,7 +6,7 @@ final class Storage
     public static function table(string $suffix = 'documents'): string
     {
         global $wpdb;
-        return $wpdb->prefix . 'socs_' . $suffix;
+        return apply_filters('socs_storage_table', $wpdb->prefix . 'socs_' . $suffix, $suffix);
     }
 
     public static function install(): void
@@ -47,7 +47,43 @@ final class Storage
         update_option('socs_db_version', SOCS_VERSION, false);
     }
 
-    public static function save(int $postId, string $language, array $sources, int $translated, string $generation): void
+    /** The live table is untouched until a complete replacement can be published atomically. */
+    public static function prepareBuild(): void
+    {
+        $live = self::table();
+        $build = self::table('building');
+        self::execute("CREATE TABLE IF NOT EXISTS $build LIKE $live");
+        self::execute("TRUNCATE TABLE $build");
+    }
+
+    public static function publishBuild(): void
+    {
+        $live = self::table();
+        $build = self::table('building');
+        $old = self::table('previous');
+        self::execute("DROP TABLE IF EXISTS $old");
+        self::execute("RENAME TABLE $live TO $old, $build TO $live");
+        // A failed cleanup does not undo the successful, atomic publication.
+        global $wpdb;
+        $wpdb->query("DROP TABLE IF EXISTS $old");
+    }
+
+    public static function execute(string $sql): void
+    {
+        global $wpdb;
+        if ($wpdb->query($sql) === false) {
+            throw new \RuntimeException($wpdb->last_error ?: 'The search database operation failed.');
+        }
+    }
+
+    public static function ready(): bool
+    {
+        global $wpdb;
+        // Existing 0.1.1 documents remain usable immediately, including a paused legacy rebuild.
+        return (bool) $wpdb->get_var('SELECT 1 FROM ' . self::table() . ' LIMIT 1');
+    }
+
+    public static function save(int $postId, string $language, array $sources, int $translated, string $generation, string $target = 'documents'): void
     {
         global $wpdb;
         $row = [
@@ -58,7 +94,7 @@ final class Storage
             'translated_count' => $translated, 'config_hash' => Settings::hash(),
             'generation' => $generation, 'indexed_at' => current_time('mysql', true),
         ];
-        if ($wpdb->replace(self::table(), $row) === false) {
+        if ($wpdb->replace(self::table($target), $row) === false) {
             throw new \RuntimeException($wpdb->last_error ?: 'Could not store the search document.');
         }
     }
@@ -67,19 +103,26 @@ final class Storage
     {
         global $wpdb;
         $wpdb->delete(self::table(), ['post_id' => $postId], ['%d']);
+        $state = (array) get_option('socs_build', []);
+        if (!empty($state['running']) && !empty($state['shadow'])) {
+            // Publication and deletes can race; read-time access checks are authoritative too.
+            $previous = $wpdb->suppress_errors();
+            $wpdb->delete(self::table('building'), ['post_id' => $postId], ['%d']);
+            $wpdb->suppress_errors($previous);
+        }
     }
 
     public static function stats(): array
     {
         global $wpdb;
         $table = self::table();
-        $hash = Settings::hash();
         return [
-            'languages' => $wpdb->get_results($wpdb->prepare("SELECT language, COUNT(*) documents, SUM(translated_count) translated_segments FROM $table WHERE config_hash=%s GROUP BY language", $hash), ARRAY_A),
-            'posts' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT post_id) FROM $table WHERE config_hash=%s", $hash)),
+            'languages' => $wpdb->get_results("SELECT language, COUNT(*) documents, SUM(translated_count) translated_segments FROM $table GROUP BY language", ARRAY_A),
+            'posts' => (int) $wpdb->get_var("SELECT COUNT(DISTINCT post_id) FROM $table"),
             'queued' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table('queue')),
             'pending' => (bool) get_option('socs_rebuild_requested', false),
             'state' => get_option('socs_build', []),
+            'background' => Background::status(),
         ];
     }
 }

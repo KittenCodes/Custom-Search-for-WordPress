@@ -8,6 +8,8 @@ final class Plugin
     public static function activate(): void
     {
         Storage::install();
+        Background::register();
+        Background::ensureScheduled();
         add_option(Settings::OPTION, Settings::defaults(), '', false);
         if (!wp_next_scheduled('socs_daily_refresh')) {
             wp_schedule_event(time() + DAY_IN_SECONDS, 'daily', 'socs_daily_refresh');
@@ -18,11 +20,29 @@ final class Plugin
     {
         wp_clear_scheduled_hook('socs_work');
         wp_clear_scheduled_hook('socs_daily_refresh');
+        wp_clear_scheduled_hook('socs_watchdog');
+        delete_option('socs_worker_claim');
+        delete_option('socs_worker_active');
     }
 
     public static function boot(): void
     {
         $indexer = new Indexer();
+        Background::register();
+        // Also runs on ZIP upgrades, where WordPress need not fire activation hooks.
+        add_action('init', static function () {
+            Background::ensureScheduled();
+            if (!wp_next_scheduled('socs_daily_refresh')) {
+                wp_schedule_event(time() + DAY_IN_SECONDS, 'daily', 'socs_daily_refresh');
+            }
+            if (get_option('socs_runtime_version') !== SOCS_VERSION) {
+                $state = (array) get_option('socs_build', []);
+                if (!empty($state['running']) || !empty($state['error']) || !Storage::ready()) {
+                    Indexer::requestRebuild();
+                }
+                update_option('socs_runtime_version', SOCS_VERSION, false);
+            }
+        });
         (new Admin())->register();
         (new Rest())->register();
         (new Frontend())->register();

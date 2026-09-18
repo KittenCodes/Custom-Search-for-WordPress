@@ -30,16 +30,29 @@ final class Search
             return $idsOnly ? [] : $empty;
         }
         $candidates = new SearchCandidates();
-        $found = $candidates->find($query, $terms, [$language], $types);
         $fallback = false;
         $others = array_values(array_diff($tp->languages(), [$language]));
-        // No per-language loop: at most one extra combined lookup, only after a genuine miss.
-        if (!$found['rows'] && !$found['capped'] && $others && $allowLanguageFallback) {
-            $found = $candidates->find($query, $terms, $others, $types);
-            $fallback = true;
-            foreach ($found['rows'] as $row) {
-                $this->fallbackMatches[(int) $row['post_id']] = ['language' => $row['language'], 'title' => $row['title']];
+        global $wpdb;
+        $suppress = $wpdb->suppress_errors();
+        try {
+            if (!Storage::ready()) { throw new \RuntimeException('No searchable index is available yet.'); }
+            $found = $candidates->find($query, $terms, [$language], $types);
+            // No per-language loop: at most one extra combined lookup, only after a genuine miss.
+            if (!$found['rows'] && !$found['capped'] && $others && $allowLanguageFallback) {
+                $found = $candidates->find($query, $terms, $others, $types);
+                $fallback = true;
+                foreach ($found['rows'] as $row) {
+                    $this->fallbackMatches[(int) $row['post_id']] = ['language' => $row['language'], 'title' => $row['title']];
+                }
             }
+            delete_option('socs_search_error');
+        } catch (\Throwable $error) {
+            update_option('socs_search_error', $error->getMessage(), false);
+            $fallback = false;
+            $this->fallbackMatches = [];
+            $found = $candidates->basic($terms, $types, $language);
+        } finally {
+            $wpdb->suppress_errors($suppress);
         }
         $visible = $found['rows'];
         if ($idsOnly) {

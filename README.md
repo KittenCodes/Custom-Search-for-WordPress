@@ -18,9 +18,9 @@ Activate the plugin, then open **Custom Search for WordPress** in the main WordP
 
 The dashboard separates Overview, Search tester, Settings and How it works. Overview shows current index counts and language coverage, refreshed while batches run. Settings includes per-type ACF field filtering and an unsaved-changes warning. Filtering only changes which fields are shown; it does not change selections. The interface uses local CSS, vanilla JavaScript and WordPress icons, with no external fonts or UI dependencies.
 
-After settings are saved, the open settings screen automatically processes the pending rebuild and displays progress. Search requests during a pending or active rebuild report that the index is rebuilding, rather than presenting incomplete results as genuine misses.
+After settings are saved, background requests process the pending rebuild. The dashboard only displays progress; it does not have to remain open. Searches continue using the existing index throughout a pending, active or failed rebuild.
 
-Normal WordPress search is replaced by default. Existing forms that submit `?s=...` use indexed matches while keeping the existing results template and WordPress pagination. You can switch this off with **Use for existing WordPress search forms**. Admin searches and unrelated secondary queries are not replaced. Custom AJAX searches and facets that run their own queries require a separate integration. A pending, running or failed rebuild returns a temporary-unavailable page rather than a misleading no-results page.
+Normal WordPress search is replaced by default. Existing forms that submit `?s=...` use indexed matches while keeping the existing results template and WordPress pagination. You can switch this off with **Use for existing WordPress search forms**. Admin searches and unrelated secondary queries are not replaced. Custom AJAX searches and facets that run their own queries require a separate integration. If there is no readable index, a bounded title-only search is used with the same access checks. Oxygen, ACF and translated matching require a usable index. Search failures never replace the normal results template with a full-page rebuilding notice.
 
 The optional REST endpoint and shortcode remain private by default. To use the separate form, enable public access and add `[custom_search]` to a page or an Oxygen shortcode element. This is not required for normal WordPress search. The REST endpoint is `GET /wp-json/socs/v1/search?q=money&language=en_US&page=1`.
 
@@ -70,11 +70,15 @@ This update reuses the existing index with no rebuild or schema change. Index-fo
 
 ## Indexing and resources
 
-Two plugin-owned tables: `{prefix}socs_documents` and `{prefix}socs_queue`. The document table stores plain title, source text, and a FULLTEXT index. Ordinary search requests do not parse Oxygen JSON, deserialize ACF, or scan TranslatePress dictionaries.
+Two permanent plugin-owned tables: `{prefix}socs_documents` and `{prefix}socs_queue`. Rebuilds also use `{prefix}socs_building`, temporarily needing approximately another index's worth of storage. Publication atomically renames the tables and removes `{prefix}socs_previous`; an interrupted cleanup may leave that temporary table until the next publication. The document table stores plain title, source text, and a FULLTEXT index. Ordinary search requests do not parse Oxygen JSON, deserialize ACF, or scan TranslatePress dictionaries.
 
-Rebuilds use a post-ID cursor and small batches with a database lock. Existing documents are replaced per post and language; obsolete generations are removed only on successful completion. Changes to index configuration invalidate older documents immediately. Post saves and meta edits queue updates. Unpublished, deleted, password-protected or deselected posts fail visibility checks immediately, even before queue processing.
+Rebuilds use a post-ID cursor and small batches with a database lock. A separate working table is built and queued edits are caught up before atomic publication. The live index remains searchable throughout; source/field selection changes take effect when the replacement is published. Post saves and meta edits queue updates. Unpublished, deleted, password-protected, excluded or deselected posts fail visibility checks immediately, even before queue processing. Translation saves during a build request one follow-up refresh rather than resetting the cursor. Failed batches retain their cursor and retry with a 1-minute to 1-hour backoff.
 
-WordPress cron processes the queue and runs a daily refresh for automatic translations. Manual TranslatePress translation edits start a refresh. Quiet local sites need visits, the open rebuild screen, WP-CLI, or a working system cron to make progress. Deactivation clears scheduled jobs and retains settings/index data for recovery.
+Authenticated, single-use background loopback requests process batches and dispatch successors, independent of further visits while the chain is healthy. A recurring WordPress cron watchdog resumes work after interrupted requests; daily cron refreshes automatic translations. Manual TranslatePress edits request a refresh immediately. The dashboard reports stalled work and retry errors without pausing search. It only polls status, never drives indexing.
+
+**Hosting requirement:** allow the site's requests to its own `wp-admin/admin-ajax.php`, and configure a server cron job to run WordPress cron regularly on low-traffic sites. Choose an interval permitted by the hosting plan; a one-minute interval gives faster recovery where supported, while longer intervals delay recovery if the background chain stops. This runs due WordPress tasks, not a full rebuild on every invocation. Host authentication, firewalls, maintenance plugins, HTTPS errors or blocked loopbacks may prevent background requests. Without functioning loopbacks or scheduled server cron, PHP cannot run while there are no requests. Existing search still works; updates wait. Do not disable WP-Cron unless an external scheduler is actually configured and verified. Deactivation clears scheduled jobs and retains settings/index data for recovery.
+
+**Upgrading to 0.1.2:** upload the replacement ZIP normally. Existing documents remain searchable immediately. A legacy pending, failed or incomplete rebuild is automatically rebuilt in the new working table. The existing snapshot may contain mixed-age rows if upgrading during a 0.1.1 in-place rebuild; the first successful replacement resolves this without taking search offline. No manual index reset is needed.
 
 Requirements: WordPress 6.4+, PHP 8.0+ with mbstring and DOM, MySQL/MariaDB with InnoDB FULLTEXT. Tested on the local SO copy with PHP 8.2/8.4, MySQL 8.4, Oxygen Classic, ACF Pro/Extended and TranslatePress. Other site versions require verification.
 
@@ -92,6 +96,7 @@ Requirements: WordPress 6.4+, PHP 8.0+ with mbstring and DOM, MySQL/MariaDB with
 | `Integrations/TranslatePress.php` | Existing translations and language URLs |
 | `Integrations/WordPressSearch.php` | Normal WordPress search forms and results queries |
 | `Storage.php`, `Indexer.php` | Schema, documents, rebuilds and queue |
+| `Background.php` | Single-use authenticated loopback worker, cron recovery and health status |
 | `Search.php`, `Access.php` | Matching, ranking and access checks |
 | `SearchCandidates.php`, `Integrations/SearchResultLanguage.php` | Bounded cross-language lookup and native result language labels/links |
 | `Rest.php`, `Frontend.php`, `assets/` | HTTP endpoint and optional search form |
@@ -105,8 +110,9 @@ wp custom-search status
 wp custom-search search money
 wp custom-search search argent --language=fr_FR
 wp eval-file wp-content/plugins/custom-search-for-wordpress/tests/integration.php
+wp eval-file wp-content/plugins/custom-search-for-wordpress/tests/rebuild.php
 ```
 
-Integration tests are restricted to a Local environment. They create synthetic fixture posts and plugin documents, restore their temporary setting overrides, and remove the fixtures afterwards. They do not alter TranslatePress translations or existing content.
+Integration tests are restricted to a Local environment. They create synthetic fixture posts and plugin documents, restore their temporary setting overrides, and remove the fixtures afterwards. Rebuild tests use disposable plugin tables and simulate mid-build failures, publication failures, interrupted publication, upgrades, queue catch-up and worker authentication. They do not alter TranslatePress translations or existing content.
 
 Each installation must choose its own content types and ACF fields. Site-specific setup and benchmark scripts are not included in this distributable plugin. The integrations are optional and discovered from installed plugins. This remains a prototype: wider compatibility testing, translatable interface strings, accessibility review and a release/update process are needed before commercial distribution.

@@ -10,8 +10,8 @@
         <div class="socs-panel-title"><span class="socs-icon-tile"><?php self::icon('database'); ?></span><div><h3>Your search index</h3><p>A compact copy of the text you want people to find.</p></div></div>
         <div class="socs-index-state"><span id="socs-index-badge" class="socs-badge">Checking status</span><p id="socs-status" role="status" aria-live="polite"><?php echo esc_html($stats['pending'] ? 'Preparing the search index…' : (($stats['state']['error'] ?? '') ?: ($stats['posts'] . ' posts indexed.'))); ?></p></div>
         <button type="button" class="button button-secondary" id="socs-rebuild"><?php self::icon('update'); ?><span>Rebuild index</span></button>
-        <p class="socs-note">Rebuild after changing what you search. It runs in small batches; searching pauses until the rebuild finishes.</p>
-        <div class="socs-callout"><?php self::icon('clock'); ?><p>Saved post changes are queued automatically. If you leave this screen, WordPress cron continues the work when the site receives visits.</p></div>
+        <p class="socs-note">Updates run automatically in small background batches. Visitors keep searching the existing index until its replacement is ready.</p>
+        <div class="socs-callout"><?php self::icon('clock'); ?><p>You can close this screen. Background requests process changes; WordPress cron provides recovery. A server cron job is recommended for sites with little traffic.</p></div>
     </div>
     <div class="socs-panel">
         <div class="socs-panel-title"><span class="socs-icon-tile"><?php self::icon('admin-settings'); ?></span><div><h3>Connected to your site</h3><p>Your current search setup.</p></div></div>

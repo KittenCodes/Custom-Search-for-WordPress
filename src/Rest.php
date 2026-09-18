@@ -36,10 +36,7 @@ final class Rest
     public function search(\WP_REST_Request $request)
     {
         try {
-            if (get_option('socs_rebuild_requested') || !empty(get_option('socs_build', [])['running'])) {
-                return new \WP_Error('socs_index_building', 'The search index is rebuilding. Please try again when it finishes.', ['status' => 503]);
-            }
-            return $this->response((new Search())->run($request['q'], $request['language'] ?? '', $request['page'], $request['per_page']));
+            return $this->response((new Search())->run((string) $request['q'], $request['language'] ?? '', $request['page'] ?? 1, $request['per_page'] ?? 10));
         } catch (\InvalidArgumentException $error) {
             return new \WP_Error('socs_language', $error->getMessage(), ['status' => 400]);
         } catch (\Throwable $error) {

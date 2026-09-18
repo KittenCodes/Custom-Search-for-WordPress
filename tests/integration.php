@@ -134,7 +134,7 @@ try {
         $assert(!$search->run('faciliter Access Consciousness', 'fr_FR')['language_fallback'], 'Current-language matches do not trigger cross-language work');
         $GLOBALS['TRP_LANGUAGE'] = 'en_US';
         $cross = $search->run('faciliter Access Consciousness', 'en_US');
-        $assert($cross['total'] === 2 && $cross['language_fallback'], 'English search falls back to saved French content');
+        $assert($cross['total'] === 2 && $cross['language_fallback'], 'English search falls back to saved French content' . ($cross['total'] === 2 ? '' : ': ' . wp_json_encode($cross)));
         $assert($cross['results'][0]['language'] === 'fr_FR' && str_contains($cross['results'][0]['url'], '/fr/'), 'Fallback results carry the matching language and translated URL');
         $assert($search->run('faciliter Access Consciousness', 'en_US', 1, 10, [], false, false)['total'] === 0, 'Cross-language lookup can be disabled for baseline measurements');
         Storage::save($first, 'de_DE', ['title' => 'Other language', 'content' => 'faciliter Access Consciousness', 'acf' => '', 'oxygen' => ''], 1, 'test');
@@ -143,8 +143,8 @@ try {
         $cp1 = $search->run('faciliter Access Consciousness', 'en_US', 1, 1);
         $cp2 = $search->run('faciliter Access Consciousness', 'en_US', 2, 1);
         $assert($cp1['pages'] === 2 && $cp1['results'][0]['id'] !== $cp2['results'][0]['id'], 'Fallback pagination is stable after deduplication');
-        Storage::save($third, 'fr_FR', ['title' => 'CJK fixture', 'content' => '東京', 'acf' => '', 'oxygen' => ''], 1, 'test');
-        $assert($search->run('東京', 'en_US')['results'][0]['id'] === $third, 'CJK terms can use the cross-language compact lookup');
+        Storage::save($third, 'fr_FR', ['title' => 'CJK fixture', 'content' => '京都', 'acf' => '', 'oxygen' => ''], 1, 'test');
+        $assert($search->run('京都', 'en_US')['results'][0]['id'] === $third, 'CJK terms can use the cross-language compact lookup');
         $put($first, SO\CustomSearch\Exclusions::META, '1');
         try {
             $assert(!in_array($first, array_column($search->run('faciliter Access Consciousness', 'en_US')['results'], 'id'), true), 'Fallback rejects excluded posts even with stale language documents');
@@ -227,7 +227,7 @@ try {
     $indexer->index($first, 'test');
     $assert((int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Storage::table() . ' WHERE post_id=%d', $first)) === 0, 'Incremental indexing removes unpublished documents');
     $fixtureSettings['acf_fields'] = [];
-    $assert($search->run('narwhals')['total'] === 0, 'Changed source settings immediately invalidate old indexed content');
+    $assert($search->run('narwhals')['total'] === 1, 'Changed source settings keep the existing snapshot searchable until publication');
     $fixtureSettings['translations'] = true;
     $lookup = static function ($dictionary, $sql, $strings, $language) {
         if ($language === 'fr_FR' && in_array('Velvet unicycles', $strings, true)) {
@@ -251,12 +251,15 @@ try {
     $running = static fn() => ['running' => true];
     try {
         add_filter('pre_option_socs_rebuild_requested', $pending);
-        $response = (new SO\CustomSearch\Rest())->search(new WP_REST_Request('GET'));
-        $assert(is_wp_error($response) && $response->get_error_code() === 'socs_index_building', 'Pending rebuild is reported instead of zero search results');
+        $request = new WP_REST_Request('GET');
+        $request->set_param('q', 'narwhals');
+        $response = (new SO\CustomSearch\Rest())->search($request);
+        $assert($response instanceof WP_REST_Response && $response->get_data()['total'] === 1, 'REST searches the existing index while a rebuild is pending');
         remove_filter('pre_option_socs_rebuild_requested', $pending);
         add_filter('pre_option_socs_build', $running);
-        $response = (new SO\CustomSearch\Rest())->search(new WP_REST_Request('GET'));
-        $assert(is_wp_error($response) && $response->get_error_data()['status'] === 503, 'Active rebuild is reported as temporarily unavailable');
+        $response = (new SO\CustomSearch\Rest())->search($request);
+        $assert($response instanceof WP_REST_Response && $response->get_data()['total'] === 1, 'REST searches the existing index during an active rebuild');
+        $assert(count($native(['s' => 'narwhals'])->posts) === 1, 'Normal WordPress search remains available during a rebuild');
     } finally {
         remove_filter('pre_option_socs_rebuild_requested', $pending);
         remove_filter('pre_option_socs_build', $running);

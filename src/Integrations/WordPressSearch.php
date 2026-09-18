@@ -8,7 +8,6 @@ use SO\CustomSearch\Settings;
 final class WordPressSearch
 {
     private \SplObjectStorage $queries;
-    private bool $unavailable = false;
     private \SplObjectStorage $translationHooks;
 
     public function __construct()
@@ -33,11 +32,6 @@ final class WordPressSearch
         }, PHP_INT_MAX);
         add_filter('posts_search', [$this, 'searchSql'], PHP_INT_MAX, 2);
         add_filter('posts_orderby', [$this, 'orderSql'], PHP_INT_MAX, 2);
-        add_action('template_redirect', function () {
-            if ($this->unavailable) {
-                wp_die('The search index is rebuilding or temporarily unavailable. Please try again shortly.', 'Search temporarily unavailable', ['response' => 503]);
-            }
-        });
     }
 
     private function handles(\WP_Query $query): bool
@@ -76,16 +70,12 @@ final class WordPressSearch
         }
         try {
             $query->set('_socs_fallback_matches', []);
-            $state = (array) get_option('socs_build', []);
-            if (get_option('socs_rebuild_requested') || !empty($state['running']) || !empty($state['error'])) {
-                throw new \RuntimeException('Index not ready.');
-            }
             $search = new Search();
             $ids = $types ? $search->run((string) $query->get('s'), '', 1, 10, $types, true) : [];
             $query->set('_socs_fallback_matches', $search->fallbackMatches);
         } catch (\Throwable $error) {
             // Never broaden a failed indexed query into unrestricted native matches.
-            $this->unavailable = true;
+            update_option('socs_search_error', $error->getMessage(), false);
             $ids = [];
         }
         $included = $query->get('post__in');

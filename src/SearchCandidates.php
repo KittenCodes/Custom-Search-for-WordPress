@@ -10,7 +10,7 @@ final class SearchCandidates
         $table = Storage::table();
         $languageMarks = implode(',', array_fill(0, count($languages), '%s'));
         $typeMarks = implode(',', array_fill(0, count($types), '%s'));
-        $where = $wpdb->prepare("d.language IN ($languageMarks) AND d.config_hash=%s AND d.post_type IN ($typeMarks) AND p.post_status='publish' AND p.post_password=''", array_merge($languages, [Settings::hash()], $types));
+        $where = $wpdb->prepare("d.language IN ($languageMarks) AND d.post_type IN ($typeMarks) AND p.post_status='publish' AND p.post_password=''", array_merge($languages, $types));
         $like = [];
         foreach ($terms as $term) {
             $pattern = '%' . $wpdb->esc_like($term) . '%';
@@ -26,15 +26,47 @@ final class SearchCandidates
             $rank = $useFt ? "$score + $fulltext" : $score;
             $rows = $wpdb->get_results("SELECT d.*, ($rank) score FROM $table d JOIN {$wpdb->posts} p ON p.ID=d.post_id WHERE $where AND ($condition) ORDER BY score DESC,d.post_id DESC,d.language ASC LIMIT 501", ARRAY_A);
             if ($wpdb->last_error) {
-                throw new \RuntimeException('The search index is unavailable. Rebuild it in Custom Search for WordPress settings.');
+                throw new \RuntimeException('The search index could not be read: ' . $wpdb->last_error);
             }
             return $rows;
         };
-        $rows = $fetch($useFulltext);
+        try {
+            $rows = $fetch($useFulltext);
+        } catch (\RuntimeException $error) {
+            if (!$useFulltext) { throw $error; }
+            // Some MySQL versions can fail FULLTEXT scoring on tiny/recently replaced
+            // indexes. The plain-text lookup still searches the same complete snapshot.
+            $useFulltext = false;
+            $rows = $fetch(false);
+        }
         if (!$rows && $useFulltext) {
             $rows = $fetch(false);
             $useFulltext = false;
         }
+        return $this->visible($rows, $useFulltext ? 'fulltext' : 'compact scan');
+    }
+
+    /** A bounded, access-checked title fallback if no index can be read. */
+    public function basic(array $terms, array $types, string $language): array
+    {
+        global $wpdb;
+        $marks = implode(',', array_fill(0, count($types), '%s'));
+        $where = $wpdb->prepare("post_type IN ($marks) AND post_status='publish' AND post_password=''", $types);
+        foreach ($terms as $term) {
+            $pattern = '%' . $wpdb->esc_like($term) . '%';
+            $where .= $wpdb->prepare(' AND post_title LIKE %s', $pattern);
+        }
+        $rows = $wpdb->get_results("SELECT ID AS post_id, post_type, post_title AS title FROM {$wpdb->posts} WHERE $where ORDER BY ID DESC LIMIT 501", ARRAY_A) ?: [];
+        foreach ($rows as &$row) {
+            // Do not return raw post_content: it can contain conditional shortcodes.
+            $row += ['body' => '', 'source_content' => '', 'source_acf' => '', 'source_oxygen' => '', 'translated_count' => 0, 'language' => $language];
+        }
+        unset($row);
+        return $this->visible($rows, 'basic fallback');
+    }
+
+    private function visible(array $rows, string $engine): array
+    {
         $capped = count($rows) > 500;
         $rows = array_slice($rows, 0, 500);
         // Rank first, then keep the best matching language for each post.
@@ -46,6 +78,6 @@ final class SearchCandidates
             $post = get_post($id);
             if ($post && Access::visible($post)) { $visible[] = $row; }
         }
-        return ['rows' => $visible, 'capped' => $capped, 'engine' => $useFulltext ? 'fulltext' : 'compact scan'];
+        return ['rows' => $visible, 'capped' => $capped, 'engine' => $engine];
     }
 }

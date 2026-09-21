@@ -23,7 +23,11 @@ For an optional standalone form, enable **Enable the optional public endpoint an
 
 Exclude individual posts in the plugin's **Settings → Exclude individual posts**, or tick **Exclude from site search** in the post editor.
 
-WooCommerce catalog visibility, WooCommerce Memberships and WP Fusion restrictions are checked. Other membership systems need compatibility checks before use. Typo correction and semantic search are not included.
+WooCommerce catalog visibility, WooCommerce Memberships and WP Fusion restrictions are checked. Other membership systems need compatibility checks before use. Automatic spelling suggestions and semantic search are not included.
+
+## Global phrases & synonyms
+
+In **Settings**, add abbreviations, alternative names or known misspellings. Choose **Also search for** to include both terms, or **Replace with** to use the replacement only. For example, `TTTE → Talk To The Entities` or `concsiousness → consciousness`. Save to apply immediately, without rebuilding. Rules work one way across languages, match whole words/phrases regardless of capitals, and do not support wildcards. Longer overlapping phrases take priority; replacements do not trigger further rules.
 
 ## Automatic updates
 

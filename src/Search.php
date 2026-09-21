@@ -19,7 +19,8 @@ final class Search
         }
         $query = mb_substr(Text::clean($query), 0, 200);
         preg_match_all('/[\p{L}\p{N}]+/u', $query, $matches);
-        $terms = array_slice(array_unique($matches[0]), 0, 10);
+        $terms = array_slice($matches[0], 0, 10);
+        $groups = SearchRules::groups($terms);
         $empty = ['results' => [], 'total' => 0, 'pages' => 0, 'language' => $language, 'query_ms' => 0, 'engine' => 'index', 'capped' => false, 'language_fallback' => false];
         if (!$terms || mb_strlen($query) < 2) {
             return $idsOnly ? [] : $empty;
@@ -36,10 +37,10 @@ final class Search
         $suppress = $wpdb->suppress_errors();
         try {
             if (!Storage::ready()) { throw new \RuntimeException('No searchable index is available yet.'); }
-            $found = $candidates->find($query, $terms, [$language], $types);
+            $found = $candidates->find($query, $terms, [$language], $types, $groups);
             // No per-language loop: at most one extra combined lookup, only after a genuine miss.
             if (!$found['rows'] && !$found['capped'] && $others && $allowLanguageFallback) {
-                $found = $candidates->find($query, $terms, $others, $types);
+                $found = $candidates->find($query, $terms, $others, $types, $groups);
                 $fallback = true;
                 foreach ($found['rows'] as $row) {
                     $this->fallbackMatches[(int) $row['post_id']] = ['language' => $row['language'], 'title' => $row['title']];
@@ -50,7 +51,7 @@ final class Search
             update_option('socs_search_error', $error->getMessage(), false);
             $fallback = false;
             $this->fallbackMatches = [];
-            $found = $candidates->basic($terms, $types, $language);
+            $found = $candidates->basic($terms, $types, $language, $groups);
         } finally {
             $wpdb->suppress_errors($suppress);
         }
@@ -59,6 +60,8 @@ final class Search
             return array_map('intval', array_column($visible, 'post_id'));
         }
         $perPage = max(1, min(50, $perPage));
+        // Excerpts and source labels should describe expanded matches as well.
+        $terms = array_values(array_unique(array_merge(...array_merge(...$groups))));
         $total = count($visible);
         $results = [];
         foreach (array_slice($visible, (max(1, $page) - 1) * $perPage, $perPage) as $row) {

@@ -27,6 +27,7 @@ final class Settings
             'translations' => true,
             'public' => false,
             'native_search' => true,
+            'rules' => [],
         ];
     }
 
@@ -49,13 +50,14 @@ final class Settings
             'content' => !empty($input['content']), 'oxygen' => !empty($input['oxygen']),
             'translations' => !empty($input['translations']), 'public' => !empty($input['public']),
             'native_search' => !empty($input['native_search']),
+            'rules' => SearchRules::sanitize($input['rules'] ?? []),
         ];
     }
 
     public static function hash(): string
     {
         $settings = self::get();
-        unset($settings['public'], $settings['native_search']);
+        unset($settings['public'], $settings['native_search'], $settings['rules']);
         $settings['languages'] = (new Integrations\TranslatePress())->languages();
         return hash('sha256', wp_json_encode($settings) . SOCS_INDEX_VERSION);
     }

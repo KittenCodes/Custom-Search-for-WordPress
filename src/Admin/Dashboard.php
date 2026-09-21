@@ -24,6 +24,7 @@ final class Dashboard
         ?>
         <div class="wrap socs-admin">
             <h1 class="screen-reader-text">Custom Search for WordPress</h1>
+            <?php settings_errors(); ?>
             <header class="socs-header">
                 <a class="socs-brand" href="#overview" aria-label="Custom Search for WordPress overview">
                     <span class="socs-brand-icon"><?php self::icon('search'); ?></span>

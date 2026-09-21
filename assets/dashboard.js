@@ -64,6 +64,35 @@
     });
 
     const form = document.getElementById('socs-settings-form');
+    const ruleRows = document.getElementById('socs-rule-rows');
+    const addRule = document.getElementById('socs-add-rule');
+    let nextRule = ruleRows.children.length;
+    const updateRuleCount = () => {
+        const count = ruleRows.children.length;
+        addRule.disabled = count >= 100;
+        document.getElementById('socs-rule-count').textContent = `${count} / 100 rows`;
+    };
+    addRule.addEventListener('click', () => {
+        if (ruleRows.children.length >= 100) return;
+        const fragment = document.getElementById('socs-rule-template').content.cloneNode(true);
+        fragment.querySelectorAll('[name]').forEach(input => { input.name = input.name.replace('__INDEX__', nextRule); });
+        nextRule++;
+        ruleRows.append(fragment);
+        updateRuleCount();
+        ruleRows.lastElementChild.querySelector('input').focus();
+        form.dispatchEvent(new Event('change'));
+    });
+    ruleRows.addEventListener('click', event => {
+        if (!event.target.closest('.socs-remove-rule')) return;
+        const row = event.target.closest('.socs-rule-row');
+        const next = row.nextElementSibling || row.previousElementSibling;
+        row.remove();
+        updateRuleCount();
+        (next?.querySelector('input') || addRule).focus();
+        form.dispatchEvent(new Event('change'));
+    });
+    ruleRows.addEventListener('input', () => form.dispatchEvent(new Event('change')));
+    updateRuleCount();
     const settingsSnapshot = () => JSON.stringify([...new FormData(form)].filter(([key]) => key.startsWith('socs_settings[')));
     const initialSettings = settingsSnapshot();
     let dirty = false;

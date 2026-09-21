@@ -3,6 +3,7 @@
 <?php require __DIR__ . '/exclusions.php'; ?>
 <form action="options.php" method="post" id="socs-settings-form">
     <?php settings_fields('socs'); ?>
+    <?php require __DIR__ . '/rules.php'; ?>
     <div class="socs-panel">
         <div class="socs-panel-title"><span class="socs-icon-tile"><?php self::icon('media-text'); ?></span><div><h3>Content sources</h3><p>Titles are always included for your selected post types.</p></div></div>
         <div class="socs-source-grid">

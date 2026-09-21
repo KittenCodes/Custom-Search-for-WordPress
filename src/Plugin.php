@@ -74,6 +74,7 @@ final class Plugin
         add_action('update_option_' . Settings::OPTION, static function ($old, $new) use ($indexer) {
             $oldContent = $old; $newContent = $new;
             unset($oldContent['public'], $newContent['public'], $oldContent['native_search'], $newContent['native_search']);
+            unset($oldContent['rules'], $newContent['rules']);
             if ($oldContent !== $newContent) {
                 Indexer::requestRebuild();
             }

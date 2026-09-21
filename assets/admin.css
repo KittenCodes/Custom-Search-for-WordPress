@@ -140,6 +140,16 @@ body.toplevel_page_custom-search-for-wordpress { background: #f6f7f9; }
 .socs-save-bar { position: sticky; bottom: 15px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 24px; border: 1px solid var(--socs-border); border-radius: var(--socs-radius); background: white; box-shadow: 0 4px 20px #22252a0c; z-index: 2; }
 .socs-save-bar p { font-size: 12px; }
 .socs-save-bar.is-dirty { border-color: #d6a5b8; }
+.socs-rule-row { display: grid; grid-template-columns: minmax(0, 1fr) 165px minmax(0, 1.3fr) auto; align-items: end; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--socs-border); }
+.socs-rule-row label { display: grid; gap: 6px; font-size: 12px; color: var(--socs-muted); }
+.socs-rule-row input, .socs-rule-row select { width: 100%; min-width: 0; max-width: none; min-height: 36px; }
+.socs-rule-row .button { min-height: 36px; }
+#socs-add-rule { margin-top: 16px; }
+#socs-rule-count { margin-left: 10px; font-size: 12px; color: var(--socs-muted); }
+.socs-rule-help { margin-top: 18px; font-size: 12px; }
+.socs-rule-help p { padding-top: 10px; max-width: 800px; }
+@media (max-width: 1050px) { .socs-rule-row { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .socs-rule-row { grid-template-columns: 1fr; } .socs-rule-row .button { justify-self: start; } }
 .socs-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0; list-style: none; }
 .socs-steps li { background: #f8f9fb; border: 1px solid #edf0f3; border-radius: 7px; padding: 24px; margin: 0; }
 .socs-step-number { display: block; color: var(--socs-accent); font-size: 12px; font-weight: 700; margin-bottom: 25px; }

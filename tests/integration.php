@@ -6,6 +6,8 @@ use SO\CustomSearch\Extraction\Oxygen;
 use SO\CustomSearch\Extraction\Text;
 use SO\CustomSearch\Indexer;
 use SO\CustomSearch\Search;
+use SO\CustomSearch\SearchRules;
+use SO\CustomSearch\SearchCandidates;
 use SO\CustomSearch\Settings;
 use SO\CustomSearch\Storage;
 use SO\CustomSearch\Integrations\TranslatePress;
@@ -85,6 +87,44 @@ try {
     $assert($search->run('nonexistentzzz')['total'] === 0, 'No-match queries stay empty');
     $assert($search->run("' OR 1=1 --")['total'] === 0, 'SQL input cannot broaden the search');
     $assert($search->run('acf', '', 1, 1)['results'][0]['id'] !== $search->run('acf', '', 2, 1)['results'][0]['id'], 'Pagination returns distinct documents');
+    $hashBeforeRules = Settings::hash();
+    $rule = static fn($from, $to, $mode = 'also') => ['from' => $from, 'to' => $to, 'mode' => $mode];
+    $fixtureSettings['rules'] = [$rule('unicycles', 'narwhals')];
+    $assert(Settings::hash() === $hashBeforeRules, 'Phrase rules do not invalidate the search index');
+    $assert($search->run('unicycles')['total'] === 2, 'Also-search rules include original and alternative matches');
+    $assert($search->run('unicycles Ultra')['total'] === 1 && $search->run('unicycles Ultra')['results'][0]['id'] === $second, 'Other search words remain required with synonyms');
+    $assert($search->run('narwhals')['total'] === 1, 'Synonym rules are one-way');
+    $assert($search->run('UNICYcles')['total'] === 2, 'Phrase rules ignore capitals');
+    $assert($search->run('superunicycles')['total'] === 0, 'Rules do not replace fragments inside words');
+    $fixtureSettings['rules'][0]['mode'] = 'replace';
+    $assert($search->run('unicycles')['total'] === 1 && $search->run('unicycles')['results'][0]['id'] === $second, 'Replace rules exclude original-only matches');
+    $fixtureSettings['rules'] = [$rule('unycycles', 'unicycles', 'replace')];
+    $assert($search->run('unycycles')['results'][0]['id'] === $first, 'Known misspellings can be explicitly corrected');
+    $fixtureSettings['rules'] = [$rule('UV', 'Velvet unicycles', 'replace')];
+    $assert($search->run('UV')['results'][0]['id'] === $first, 'Two-letter abbreviations expand into longer phrases');
+    $basic = (new SearchCandidates())->basic(['UV'], ['socs_fixture'], 'en_US', SearchRules::groups(['UV']));
+    $assert(array_column($basic['rows'], 'post_id') == [$first], 'Emergency title search also applies phrase rules');
+    $fixtureSettings['rules'] = [$rule('UV', 'Velvet', 'replace'), $rule('UV show', 'narwhals', 'replace')];
+    $assert($search->run('UV show')['results'][0]['id'] === $second, 'Longer overlapping phrases take precedence');
+    $fixtureSettings['rules'] = [$rule('UV', 'Velvet', 'replace'), $rule('Velvet', 'UV', 'replace')];
+    $assert(SearchRules::groups(['UV']) === [[['Velvet']]], 'Replacement rules cannot chain or loop');
+    $fixtureSettings['rules'] = [$rule('red blue', 'narwhals', 'replace')];
+    $assert($search->run('red-blue')['results'][0]['id'] === $second, 'Phrase rules ignore punctuation between words');
+    $fixtureSettings['rules'] = [$rule('ACRONYM', 'Velvet'), $rule('OTHER', 'unicycles')];
+    $assert($search->run('ACRONYM OTHER')['results'][0]['id'] === $first, 'Multiple rules combine without losing surrounding requirements');
+    $fixtureSettings['rules'] = [$rule('ACRONYM', 'Velvet'), $rule('OTHER', 'lanterns')];
+    $lookupCount = 0;
+    $countLookups = static function ($sql) use (&$lookupCount) { if (str_starts_with($sql, 'SELECT d.*')) { $lookupCount++; } return $sql; };
+    add_filter('query', $countLookups);
+    try { $search->run('ACRONYM OTHER'); } finally { remove_filter('query', $countLookups); }
+    $assert($lookupCount === 1, 'Multiple phrase rules share one indexed lookup');
+    $denyRule = static fn($allowed, $post) => $post->ID === $first ? false : $allowed;
+    add_filter('socs_can_view_post', $denyRule, 10, 2);
+    try { $assert($search->run('ACRONYM OTHER')['total'] === 0, 'Synonym matches still obey access restrictions'); }
+    finally { remove_filter('socs_can_view_post', $denyRule, 10); }
+    $sanitizedRules = SearchRules::sanitize([$rule('<b>UV</b>', 'Velvet'), $rule('uv', 'Other'), $rule('', ''), $rule('Blank', ''), $rule('Bad', ['not text'])]);
+    $assert($sanitizedRules === [$rule('UV', 'Velvet')], 'Rule saving strips markup and rejects duplicates or incomplete rows');
+    $fixtureSettings['rules'] = [];
     $fixtureSettings['native_search'] = true;
     $native = static function (array $args) {
         $original = $GLOBALS['wp_the_query'];
@@ -169,6 +209,14 @@ try {
         $assert($dictionaryReads === 0, 'Cross-language search does not scan TranslatePress dictionaries');
         $crossNative = $native(['s' => 'faciliter Access Consciousness']);
         $assert((int) $crossNative->found_posts === 2 && $crossNative->get('_socs_fallback_matches'), 'Existing WordPress forms use the language fallback');
+        $fixtureSettings['rules'] = [$rule('FC', 'faciliter Access Consciousness', 'replace')];
+        $ruleNative = $native(['s' => 'FC']);
+        $assert((int) $ruleNative->found_posts === 2 && $ruleNative->get('s') === 'FC', 'Phrase rules work across languages while preserving the visitor query');
+        if (function_exists('wpgb_get_unfiltered_query_vars')) {
+            $assert(count(WP_Grid_Builder\Includes\Helpers::get_post_ids(wpgb_get_unfiltered_query_vars(), -1)) === 2, 'Grid Builder clones apply the same cross-language phrase rules');
+        }
+        $fixtureSettings['rules'] = [];
+        $crossNative = $native(['s' => 'faciliter Access Consciousness']);
         if (function_exists('wpgb_get_unfiltered_query_vars')) {
             $gridVars = wpgb_get_unfiltered_query_vars();
             $assert(($gridVars['_socs_grid_search'] ?? '') === '1' && count($gridVars['post__in'] ?? []) === 2, 'Grid Builder captures indexed matches before calculating facets');

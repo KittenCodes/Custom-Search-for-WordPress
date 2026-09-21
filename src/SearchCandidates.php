@@ -4,25 +4,22 @@ namespace SO\CustomSearch;
 /** One bounded lookup over one language or a combined set of fallback languages. */
 final class SearchCandidates
 {
-    public function find(string $query, array $terms, array $languages, array $types): array
+    public function find(string $query, array $terms, array $languages, array $types, array $groups = []): array
     {
         global $wpdb;
         $table = Storage::table();
         $languageMarks = implode(',', array_fill(0, count($languages), '%s'));
         $typeMarks = implode(',', array_fill(0, count($types), '%s'));
         $where = $wpdb->prepare("d.language IN ($languageMarks) AND d.post_type IN ($typeMarks) AND p.post_status='publish' AND p.post_password=''", array_merge($languages, $types));
-        $like = [];
-        foreach ($terms as $term) {
-            $pattern = '%' . $wpdb->esc_like($term) . '%';
-            $like[] = $wpdb->prepare('(d.title LIKE %s OR d.body LIKE %s)', $pattern, $pattern);
-        }
-        $boolean = implode(' ', array_map(static fn($term) => '+' . $term . '*', $terms));
-        $fulltext = $wpdb->prepare('MATCH(d.title,d.body) AGAINST (%s IN BOOLEAN MODE)', $boolean);
-        $useFulltext = !preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', $query)
-            && min(array_map('mb_strlen', $terms)) >= 3;
+        $groups = $groups ?: [[$terms]];
+        $like = $this->conditions($groups, false);
+        $fulltext = $this->conditions($groups, true);
+        $words = array_merge(...array_merge(...$groups));
+        $useFulltext = !preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', implode(' ', $words))
+            && min(array_map('mb_strlen', $words)) >= 3;
         $score = $wpdb->prepare('(CASE WHEN d.title=%s THEN 1000 WHEN d.title LIKE %s THEN 100 ELSE 0 END)', $query, '%' . $wpdb->esc_like($query) . '%');
         $fetch = static function (bool $useFt) use ($wpdb, $table, $where, $like, $fulltext, $score): array {
-            $condition = $useFt ? $fulltext : implode(' AND ', $like);
+            $condition = $useFt ? $fulltext : $like;
             $rank = $useFt ? "$score + $fulltext" : $score;
             $rows = $wpdb->get_results("SELECT d.*, ($rank) score FROM $table d JOIN {$wpdb->posts} p ON p.ID=d.post_id WHERE $where AND ($condition) ORDER BY score DESC,d.post_id DESC,d.language ASC LIMIT 501", ARRAY_A);
             if ($wpdb->last_error) {
@@ -47,15 +44,12 @@ final class SearchCandidates
     }
 
     /** A bounded, access-checked title fallback if no index can be read. */
-    public function basic(array $terms, array $types, string $language): array
+    public function basic(array $terms, array $types, string $language, array $groups = []): array
     {
         global $wpdb;
         $marks = implode(',', array_fill(0, count($types), '%s'));
         $where = $wpdb->prepare("post_type IN ($marks) AND post_status='publish' AND post_password=''", $types);
-        foreach ($terms as $term) {
-            $pattern = '%' . $wpdb->esc_like($term) . '%';
-            $where .= $wpdb->prepare(' AND post_title LIKE %s', $pattern);
-        }
+        $where .= ' AND (' . $this->conditions($groups ?: [[$terms]], false, true) . ')';
         $rows = $wpdb->get_results("SELECT ID AS post_id, post_type, post_title AS title FROM {$wpdb->posts} WHERE $where ORDER BY ID DESC LIMIT 501", ARRAY_A) ?: [];
         foreach ($rows as &$row) {
             // Do not return raw post_content: it can contain conditional shortcodes.
@@ -63,6 +57,32 @@ final class SearchCandidates
         }
         unset($row);
         return $this->visible($rows, 'basic fallback');
+    }
+
+    /** Linear-sized SQL: no extra lookup per rule and no combinatorial query expansion. */
+    private function conditions(array $groups, bool $fulltext, bool $titleOnly = false): string
+    {
+        global $wpdb;
+        $clauses = [];
+        foreach ($groups as $alternatives) {
+            $choices = [];
+            foreach ($alternatives as $terms) {
+                if ($fulltext) {
+                    $boolean = implode(' ', array_map(static fn($term) => '+' . $term . '*', $terms));
+                    $choices[] = $wpdb->prepare('MATCH(d.title,d.body) AGAINST (%s IN BOOLEAN MODE)', $boolean);
+                } else {
+                    $words = [];
+                    foreach ($terms as $term) {
+                        $pattern = '%' . $wpdb->esc_like($term) . '%';
+                        $words[] = $titleOnly ? $wpdb->prepare('post_title LIKE %s', $pattern)
+                            : $wpdb->prepare('(d.title LIKE %s OR d.body LIKE %s)', $pattern, $pattern);
+                    }
+                    $choices[] = '(' . implode(' AND ', $words) . ')';
+                }
+            }
+            $clauses[] = count($choices) === 1 ? $choices[0] : '(' . implode(' OR ', $choices) . ')';
+        }
+        return count($clauses) === 1 ? $clauses[0] : '(' . implode(' AND ', $clauses) . ')';
     }
 
     private function visible(array $rows, string $engine): array

@@ -14,15 +14,16 @@ final class SearchCandidates
         $groups = $groups ?: [[$terms]];
         $like = $this->conditions($groups, false);
         $fulltext = $this->conditions($groups, true);
+        $titleMatch = $this->conditions($groups, false, true, false, 'd.title');
         $fulltextOrPhrase = $this->conditions($groups, true, false, true);
         $words = array_merge(...array_merge(...$groups));
         $useFulltext = !preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', implode(' ', $words))
             && min(array_map('mb_strlen', $words)) >= 3;
         $score = $wpdb->prepare('(CASE WHEN d.title=%s THEN 1000 WHEN d.title LIKE %s THEN 100 ELSE 0 END)', $query, '%' . $wpdb->esc_like($query) . '%');
-        $fetch = static function (bool $useFt) use ($wpdb, $table, $where, $like, $fulltext, $fulltextOrPhrase, $score): array {
+        $fetch = static function (bool $useFt) use ($wpdb, $table, $where, $like, $fulltext, $fulltextOrPhrase, $score, $titleMatch): array {
             $condition = $useFt ? $fulltextOrPhrase : $like;
             $rank = $useFt ? "$score + $fulltext" : $score;
-            $rows = $wpdb->get_results("SELECT d.*, ($rank) score FROM $table d JOIN {$wpdb->posts} p ON p.ID=d.post_id WHERE $where AND ($condition) ORDER BY score DESC,d.post_id DESC,d.language ASC LIMIT 501", ARRAY_A);
+            $rows = $wpdb->get_results("SELECT d.*, ($rank) score, ($titleMatch) title_matches FROM $table d JOIN {$wpdb->posts} p ON p.ID=d.post_id WHERE $where AND ($condition) ORDER BY score DESC,d.post_id DESC,d.language ASC LIMIT 501", ARRAY_A);
             if ($wpdb->last_error) {
                 throw new \RuntimeException('The search index could not be read: ' . $wpdb->last_error);
             }
@@ -51,7 +52,7 @@ final class SearchCandidates
         $marks = implode(',', array_fill(0, count($types), '%s'));
         $where = $wpdb->prepare("post_type IN ($marks) AND post_status='publish' AND post_password=''", $types);
         $where .= ' AND (' . $this->conditions($groups ?: [[$terms]], false, true) . ')';
-        $rows = $wpdb->get_results("SELECT ID AS post_id, post_type, post_title AS title FROM {$wpdb->posts} WHERE $where ORDER BY ID DESC LIMIT 501", ARRAY_A) ?: [];
+        $rows = $wpdb->get_results("SELECT ID AS post_id, post_type, post_title AS title, 1 AS title_matches FROM {$wpdb->posts} WHERE $where ORDER BY ID DESC LIMIT 501", ARRAY_A) ?: [];
         foreach ($rows as &$row) {
             // Do not return raw post_content: it can contain conditional shortcodes.
             $row += ['body' => '', 'source_content' => '', 'source_acf' => '', 'source_oxygen' => '', 'translated_count' => 0, 'language' => $language];
@@ -61,7 +62,7 @@ final class SearchCandidates
     }
 
     /** Linear-sized SQL: no extra lookup per rule and no combinatorial query expansion. */
-    private function conditions(array $groups, bool $fulltext, bool $titleOnly = false, bool $matchLiteralPhrases = false): string
+    private function conditions(array $groups, bool $fulltext, bool $titleOnly = false, bool $matchLiteralPhrases = false, string $titleColumn = 'post_title'): string
     {
         global $wpdb;
         $clauses = [];
@@ -82,7 +83,7 @@ final class SearchCandidates
                     $words = [];
                     foreach ($terms as $term) {
                         $pattern = '%' . $wpdb->esc_like($term) . '%';
-                        $words[] = $titleOnly ? $wpdb->prepare('post_title LIKE %s', $pattern)
+                        $words[] = $titleOnly ? $wpdb->prepare("$titleColumn LIKE %s", $pattern)
                             : $wpdb->prepare('(d.title LIKE %s OR d.body LIKE %s)', $pattern, $pattern);
                     }
                     $choices[] = '(' . implode(' AND ', $words) . ')';
@@ -104,7 +105,17 @@ final class SearchCandidates
         $visible = [];
         foreach ($unique as $id => $row) {
             $post = get_post($id);
-            if ($post && Access::visible($post)) { $visible[] = $row; }
+            $titleOnly = false;
+            if (!$post || !Access::visible($post, !empty($row['title_matches']), $titleOnly)) {
+                continue;
+            }
+            if ($titleOnly) {
+                $row = array_replace($row, [
+                    'body' => '', 'source_content' => '', 'source_acf' => '',
+                    'source_oxygen' => '', 'translated_count' => 0,
+                ]);
+            }
+            $visible[] = $row;
         }
         return ['rows' => $visible, 'capped' => $capped, 'engine' => $engine];
     }

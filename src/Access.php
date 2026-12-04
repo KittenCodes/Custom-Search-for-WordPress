@@ -11,14 +11,20 @@ final class Access
             && !Exclusions::contains($post->ID);
     }
 
-    public static function visible(\WP_Post $post): bool
+    public static function visible(\WP_Post $post, bool $titleMatches = false, bool &$titleOnly = false): bool
     {
+        $titleOnly = false;
         if (!self::indexable($post)) {
             return false;
         }
         if (function_exists('wc_memberships_is_post_content_restricted') && wc_memberships_is_post_content_restricted($post->ID)) {
             if (!wc_memberships_user_can(get_current_user_id(), 'view', ['post' => $post->ID])) {
-                return false;
+                // Match WooCommerce's public listings without exposing restricted body text.
+                if ($post->post_type !== 'page' || !$titleMatches
+                    || get_option('wc_memberships_restriction_mode', 'hide_content') !== 'hide_content') {
+                    return false;
+                }
+                $titleOnly = true;
             }
         }
         if ($post->post_type === 'product' && function_exists('wc_get_product')) {

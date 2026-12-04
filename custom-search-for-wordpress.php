@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Custom Search for WordPress
  * Description: Indexed search for post content, ACF, Oxygen and existing TranslatePress translations.
- * Version: 0.1.5
+ * Version: 0.1.6
  * Author: Phe Ledwell
  * Author URI: https://winusoft.co.uk
  * Plugin URI: https://winusoft.co.uk
@@ -19,7 +19,7 @@ if (defined('SOCS_FILE') || in_array('so-custom-search/so-custom-search.php', (a
     });
     return;
 }
-define('SOCS_VERSION', '0.1.5');
+define('SOCS_VERSION', '0.1.6');
 // Only extraction/schema changes invalidate indexed documents, not presentation/search updates.
 define('SOCS_INDEX_VERSION', '0.1.0');
 define('SOCS_FILE', __FILE__);

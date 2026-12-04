@@ -14,12 +14,13 @@ final class SearchCandidates
         $groups = $groups ?: [[$terms]];
         $like = $this->conditions($groups, false);
         $fulltext = $this->conditions($groups, true);
+        $fulltextOrPhrase = $this->conditions($groups, true, false, true);
         $words = array_merge(...array_merge(...$groups));
         $useFulltext = !preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', implode(' ', $words))
             && min(array_map('mb_strlen', $words)) >= 3;
         $score = $wpdb->prepare('(CASE WHEN d.title=%s THEN 1000 WHEN d.title LIKE %s THEN 100 ELSE 0 END)', $query, '%' . $wpdb->esc_like($query) . '%');
-        $fetch = static function (bool $useFt) use ($wpdb, $table, $where, $like, $fulltext, $score): array {
-            $condition = $useFt ? $fulltext : $like;
+        $fetch = static function (bool $useFt) use ($wpdb, $table, $where, $like, $fulltext, $fulltextOrPhrase, $score): array {
+            $condition = $useFt ? $fulltextOrPhrase : $like;
             $rank = $useFt ? "$score + $fulltext" : $score;
             $rows = $wpdb->get_results("SELECT d.*, ($rank) score FROM $table d JOIN {$wpdb->posts} p ON p.ID=d.post_id WHERE $where AND ($condition) ORDER BY score DESC,d.post_id DESC,d.language ASC LIMIT 501", ARRAY_A);
             if ($wpdb->last_error) {
@@ -60,7 +61,7 @@ final class SearchCandidates
     }
 
     /** Linear-sized SQL: no extra lookup per rule and no combinatorial query expansion. */
-    private function conditions(array $groups, bool $fulltext, bool $titleOnly = false): string
+    private function conditions(array $groups, bool $fulltext, bool $titleOnly = false, bool $matchLiteralPhrases = false): string
     {
         global $wpdb;
         $clauses = [];
@@ -69,7 +70,14 @@ final class SearchCandidates
             foreach ($alternatives as $terms) {
                 if ($fulltext) {
                     $boolean = implode(' ', array_map(static fn($term) => '+' . $term . '*', $terms));
-                    $choices[] = $wpdb->prepare('MATCH(d.title,d.body) AGAINST (%s IN BOOLEAN MODE)', $boolean);
+                    $match = $wpdb->prepare('MATCH(d.title,d.body) AGAINST (%s IN BOOLEAN MODE)', $boolean);
+                    // Match the phrase in the stored text even when FULLTEXT omits stopwords.
+                    if ($matchLiteralPhrases && count($terms) > 1) {
+                        $pattern = '%' . $wpdb->esc_like(implode(' ', $terms)) . '%';
+                        $literal = $wpdb->prepare('(d.title LIKE %s OR d.body LIKE %s)', $pattern, $pattern);
+                        $match = "($match OR $literal)";
+                    }
+                    $choices[] = $match;
                 } else {
                     $words = [];
                     foreach ($terms as $term) {

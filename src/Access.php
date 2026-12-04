@@ -26,7 +26,11 @@ final class Access
             if (!$product || in_array($product->get_catalog_visibility(), ['hidden', 'catalog'], true)) {
                 return false;
             }
-            if (function_exists('wc_memberships_user_can') && !wc_memberships_user_can(get_current_user_id(), 'view', ['product' => $post->ID])) {
+            // Public products do not require a membership permission check.
+            if (function_exists('wc_memberships_user_can')
+                && (!function_exists('wc_memberships_is_product_viewing_restricted')
+                    || wc_memberships_is_product_viewing_restricted($post->ID))
+                && !wc_memberships_user_can(get_current_user_id(), 'view', ['product' => $post->ID])) {
                 return false;
             }
         }

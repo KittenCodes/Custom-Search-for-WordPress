@@ -53,7 +53,7 @@
     };
     button.addEventListener('click', () => run(true));
     document.addEventListener('socs:exclusion-saved', () => run(false));
-    // Observe background work only. The dashboard is no longer the indexing worker.
+    // Poll the background indexing status.
     run(false);
     window.setInterval(() => { if (!document.hidden) run(false); }, 5000);
 })();

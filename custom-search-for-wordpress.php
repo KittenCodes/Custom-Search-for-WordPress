@@ -12,7 +12,7 @@
  */
 
 defined('ABSPATH') || exit;
-// The renamed plugin and the legacy build must not register two search engines.
+// Prevent duplicate search engines when the legacy build is active.
 if (defined('SOCS_FILE') || in_array('so-custom-search/so-custom-search.php', (array) get_option('active_plugins', []), true)) {
     add_action('admin_notices', static function () {
         echo '<div class="notice notice-warning"><p>Two copies of Custom Search are active. Deactivate the older copy so only Custom Search for WordPress remains active.</p></div>';
@@ -20,7 +20,7 @@ if (defined('SOCS_FILE') || in_array('so-custom-search/so-custom-search.php', (a
     return;
 }
 define('SOCS_VERSION', '0.1.7');
-// Only extraction/schema changes invalidate indexed documents, not presentation/search updates.
+// Invalidate indexed documents when extraction or schema changes.
 define('SOCS_INDEX_VERSION', '0.1.0');
 define('SOCS_FILE', __FILE__);
 

@@ -44,7 +44,7 @@ final class Rest
         }
     }
 
-    /** Results and index status must not be served from a shared cache. */
+    /** Disable shared caching for results and index status. */
     private function response(array $data): \WP_REST_Response
     {
         $response = new \WP_REST_Response($data);

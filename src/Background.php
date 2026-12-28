@@ -57,7 +57,7 @@ final class Background
     private static function consume(array $claim): bool
     {
         global $wpdb;
-        // Compare-and-delete: an old request cannot consume a newer worker's claim.
+        // Delete the claim only if its stored value still matches.
         $deleted = $wpdb->delete($wpdb->options, ['option_name' => 'socs_worker_claim', 'option_value' => maybe_serialize($claim)]);
         wp_cache_delete('socs_worker_claim', 'options');
         return (bool) $deleted;
@@ -78,7 +78,7 @@ final class Background
         update_option('socs_worker_active', time(), false);
         try { self::work(); }
         finally { delete_option('socs_worker_active'); }
-        // Shutdown starts the next bounded batch, without another visitor.
+        // Schedule the next batch on shutdown.
         wp_die('', '', ['response' => 200]);
     }
 
@@ -86,7 +86,7 @@ final class Background
     {
         if (self::needed()) {
             $state = (new Indexer())->batch();
-            // A busy worker must not start an immediate chain of more busy workers.
+            // Let the recovery schedule retry when the worker is busy.
             self::$busy = !empty($state['busy']);
         }
     }

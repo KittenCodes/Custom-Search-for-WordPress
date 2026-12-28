@@ -1,8 +1,8 @@
 # Custom Search for WordPress
 
-Search WordPress content, selected ACF fields, Oxygen-designed text and saved TranslatePress translations through your existing search form.
+Custom Search for WordPress indexes selected ACF fields, text stored in Oxygen Classic layouts and existing TranslatePress translations alongside WordPress content. It works with native WordPress search forms and results templates.
 
-Prototype by [Phe Ledwell / WinuSoft](https://winusoft.co.uk). Test on staging before using on a live site.
+Developed by [Phe Ledwell / WinuSoft](https://winusoft.co.uk/).
 
 ## Get started
 
@@ -18,20 +18,20 @@ For an optional standalone form, enable **Enable the optional public endpoint an
 ## What gets searched
 
 - Published, password-free content from your selected post types and fields.
-- Text saved directly in Oxygen Classic posts, not templates, reusable parts, PHP, dynamic shortcodes or conditional branches.
-- Existing TranslatePress translations. If the current language has no accessible matches, other enabled languages are searched. No new translations are generated.
+- Text saved directly in individual Oxygen Classic post layouts.
+- Existing TranslatePress translations, with a fallback to other enabled languages when the current language has no accessible matches.
 
 Exclude individual posts in the plugin's **Settings → Exclude individual posts**, or tick **Exclude from site search** in the post editor.
 
-WooCommerce catalog visibility, WooCommerce Memberships and WP Fusion restrictions are checked. Other membership systems need compatibility checks before use. Automatic spelling suggestions and semantic search are not included.
+Access checks cover WooCommerce catalogue visibility, WooCommerce Memberships and WP Fusion.
 
 ## Global phrases & synonyms
 
-In **Settings**, add abbreviations, alternative names or known misspellings. Choose **Also search for** to include both terms, or **Replace with** to use the replacement only. For example, `FAQ → Frequently asked questions` or `calender → calendar`. Save to apply immediately, without rebuilding. Rules work one way across languages, match whole words/phrases regardless of capitals, and do not support wildcards. Longer overlapping phrases take priority; replacements do not trigger further rules.
+In **Settings**, add abbreviations, alternative names or known misspellings. Choose **Also search for** to include both terms, or **Replace with** to use the replacement only. For example, `FAQ → Frequently asked questions` or `calender → calendar`. Save to apply immediately, without rebuilding. Rules work one way across languages and match whole words and phrases regardless of capitalisation. Longer overlapping phrases take priority. Each replacement is applied once.
 
 ## Automatic updates
 
-Saved content changes are processed in the background. Translation edits trigger a refresh, with a daily refresh for other translation changes. Searches keep using the existing index during rebuilds; without a usable index, search falls back to post titles.
+Saved content changes are processed in the background. Translation edits trigger a refresh, with a daily refresh for other translation changes. Searches keep using the existing index during rebuilds, with a title search as a fallback when needed.
 
 Your host must allow background requests to the site's own `wp-admin/admin-ajax.php`. On low-traffic sites, configure a server cron job to run WordPress scheduled tasks at a host-approved interval. If indexing stalls, check these with your host. Rebuilds temporarily need space for a second copy of the index.
 
@@ -50,4 +50,4 @@ wp eval-file wp-content/plugins/custom-search-for-wordpress/tests/integration.ph
 wp eval-file wp-content/plugins/custom-search-for-wordpress/tests/rebuild.php
 ```
 
-If WP Grid Builder is active, the integration tests also exercise its query and facet handling. Both scripts create temporary posts and alter index state; do not run them on a production database.
+If WP Grid Builder is active, the integration tests also exercise its query and facet handling. Both scripts create temporary posts and alter index state in the local test installation.

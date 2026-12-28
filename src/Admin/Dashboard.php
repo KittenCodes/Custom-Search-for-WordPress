@@ -5,7 +5,7 @@ use SO\CustomSearch\Extraction\Acf;
 use SO\CustomSearch\Settings;
 use SO\CustomSearch\Storage;
 
-/** Admin presentation only. Indexing and search remain in their own modules. */
+/** Render the search administration screens. */
 final class Dashboard
 {
     public function render(): void
@@ -28,7 +28,7 @@ final class Dashboard
             <header class="socs-header">
                 <a class="socs-brand" href="#overview" aria-label="Custom Search for WordPress overview">
                     <span class="socs-brand-icon"><?php self::icon('search'); ?></span>
-                    <span>Custom Search for WordPress<small>Focused search for your content</small></span>
+                    <span>Custom Search for WordPress<small>Search index and settings</small></span>
                 </a>
                 <nav class="socs-nav" aria-label="Custom Search for WordPress sections">
                     <?php foreach ($sections as $id => [$label, $icon]): ?>
@@ -44,7 +44,7 @@ final class Dashboard
                     </section>
                 <?php endforeach; ?>
             </main>
-            <footer class="socs-footer"><span>Custom Search for WordPress <span aria-hidden="true">·</span> Prototype</span><span>Made by <a href="https://winusoft.co.uk/" target="_blank" rel="noopener noreferrer">Phe Ledwell / WinuSoft</a></span></footer>
+            <footer class="socs-footer"><span>Custom Search for WordPress</span><span>Made by <a href="https://winusoft.co.uk/" target="_blank" rel="noopener noreferrer">Phe Ledwell / WinuSoft</a></span></footer>
         </div>
         <?php
     }

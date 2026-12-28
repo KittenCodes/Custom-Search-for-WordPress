@@ -45,7 +45,7 @@ final class SearchCandidates
         return $this->visible($rows, $useFulltext ? 'fulltext' : 'compact scan');
     }
 
-    /** A bounded, access-checked title fallback if no index can be read. */
+    /** Use an access-checked title search when the index is unavailable. */
     public function basic(array $terms, array $types, string $language, array $groups = []): array
     {
         global $wpdb;
@@ -54,14 +54,14 @@ final class SearchCandidates
         $where .= ' AND (' . $this->conditions($groups ?: [[$terms]], false, true) . ')';
         $rows = $wpdb->get_results("SELECT ID AS post_id, post_type, post_title AS title, 1 AS title_matches FROM {$wpdb->posts} WHERE $where ORDER BY ID DESC LIMIT 501", ARRAY_A) ?: [];
         foreach ($rows as &$row) {
-            // Do not return raw post_content: it can contain conditional shortcodes.
+            // Return safe excerpts because raw post content may contain conditional shortcodes.
             $row += ['body' => '', 'source_content' => '', 'source_acf' => '', 'source_oxygen' => '', 'translated_count' => 0, 'language' => $language];
         }
         unset($row);
         return $this->visible($rows, 'basic fallback');
     }
 
-    /** Linear-sized SQL: no extra lookup per rule and no combinatorial query expansion. */
+    /** Build SQL predicates for the groups and their alternatives. */
     private function conditions(array $groups, bool $fulltext, bool $titleOnly = false, bool $matchLiteralPhrases = false, string $titleColumn = 'post_title'): string
     {
         global $wpdb;

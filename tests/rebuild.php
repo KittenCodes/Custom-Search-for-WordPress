@@ -67,7 +67,7 @@ try {
     $assert($search->run('Amber')['total'] === 1 && $search->run('Sapphire')['total'] === 0, 'Partially rebuilt content is invisible to search');
     $assert((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Storage::table('building')) === 1, 'Only one new document has been built');
 
-    // Further TranslatePress saves must not reset progress or lose the follow-up refresh.
+    // Check that TranslatePress saves preserve progress and queue a follow-up refresh.
     do_action('trp_save_editor_translations_regular_strings');
     do_action('trp_save_editor_translations_regular_strings');
     $two = $indexer->batch(1);

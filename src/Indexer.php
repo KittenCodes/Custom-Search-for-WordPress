@@ -8,7 +8,7 @@ final class Indexer
 {
     public function start(): array
     {
-        // Coalesce requests; never throw away a build already in progress.
+        // Coalesce requests and preserve the build already in progress.
         self::requestRebuild();
         return (array) get_option('socs_build', []);
     }
@@ -95,7 +95,7 @@ final class Indexer
     public function batch(int $size = 5): array
     {
         global $wpdb;
-        // Retain the 0.1.1 lock name so an in-flight legacy batch cannot overlap an upgrade.
+        // Retain the 0.1.1 lock name to coordinate upgrades with legacy batches.
         $lock = 'socs_' . md5(DB_NAME . $wpdb->prefix);
         if (!(int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)', $lock))) {
             return array_merge((array) get_option('socs_build', []), ['busy' => true]);
@@ -120,7 +120,7 @@ final class Indexer
                     $state['running'] = false;
                     $state['finished'] = current_time('mysql', true);
                 } else {
-                    // A missing working table alone is not proof that publication succeeded.
+                    // Start a new build if the working table is missing and publication is unconfirmed.
                     $state = $this->newBuild();
                 }
             }
@@ -157,7 +157,7 @@ final class Indexer
             $state['failures'] = 0;
             $state['retry_at'] = 0;
         } catch (\Throwable $error) {
-            // Keep the cursor and live index. Retry with backoff, not a tight error loop.
+            // Preserve the cursor and live index, then retry with backoff.
             $state['error'] = $error->getMessage();
             $state['failures'] = min(7, (int) ($state['failures'] ?? 0) + 1);
             $state['retry_at'] = time() + min(3600, 30 * (2 ** $state['failures']));

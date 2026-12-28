@@ -1,4 +1,4 @@
-/* Local to this admin screen. No frontend or WordPress navigation overrides. */
+/* Styles scoped to the plugin’s admin screen. */
 body.toplevel_page_custom-search-for-wordpress { background: #f6f7f9; }
 .socs-admin {
     --socs-ink: #24272d; --socs-muted: #626873; --socs-border: #e3e5e9;

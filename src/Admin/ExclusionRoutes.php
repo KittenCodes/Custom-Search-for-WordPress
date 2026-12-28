@@ -41,7 +41,7 @@ final class ExclusionRoutes
         ];
         if ($request['excluded']) { $args['meta_query'] = [['key' => Exclusions::META, 'value' => '1']]; }
         if (!$args['post_type']) { return self::response(['posts' => [], 'pages' => 0, 'total' => 0]); }
-        // Site-wide settings access does not necessarily grant permission to edit every post.
+        // Check the current user's permission for this specific post.
         $query = new \WP_Query($args);
         $posts = [];
         foreach ($query->posts as $post) {

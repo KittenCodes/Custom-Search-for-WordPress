@@ -295,7 +295,7 @@ try {
         $assert((bool) $wpdb->get_var($wpdb->prepare('SELECT post_id FROM ' . Storage::table('queue') . ' WHERE post_id=%d', $second)), 'Reincluded posts are queued without a full rebuild');
         $indexer->index($second, 'test');
         $assert($search->run('narwhals')['total'] === 1, 'Reincluded post becomes searchable after indexing');
-        // Even a stale document must not bypass the post-level flag.
+        // Check the post-level flag against stale indexed documents.
         $put($second, SO\CustomSearch\Exclusions::META, '1');
         $assert($search->run('narwhals')['total'] === 0, 'Read-time visibility rejects stale excluded documents');
         SO\CustomSearch\Exclusions::update($second, false);
@@ -329,7 +329,7 @@ try {
     $request = new WP_REST_Request('GET', '/socs/v1/search');
     $request->set_param('q', 'test');
     wp_set_current_user(0);
-    $assert(rest_do_request($request)->get_status() === 401, 'Prototype search is closed to anonymous visitors');
+    $assert(rest_do_request($request)->get_status() === 401, 'Disabled public search rejects anonymous requests');
     $request = new WP_REST_Request('POST', '/socs/v1/rebuild');
     $assert(rest_do_request($request)->get_status() === 401, 'Rebuilding requires administrator permission');
     $pending = static fn() => true;

@@ -38,7 +38,7 @@ final class Search
         try {
             if (!Storage::ready()) { throw new \RuntimeException('No searchable index is available yet.'); }
             $found = $candidates->find($query, $terms, [$language], $types, $groups);
-            // No per-language loop: at most one extra combined lookup, only after a genuine miss.
+            // After a miss, query all fallback languages together.
             if (!$found['rows'] && !$found['capped'] && $others && $allowLanguageFallback) {
                 $found = $candidates->find($query, $terms, $others, $types, $groups);
                 $fallback = true;
@@ -55,7 +55,7 @@ final class Search
         } finally {
             $wpdb->suppress_errors($suppress);
         }
-        // The native WordPress adapter needs the complete ranked ID list, not a REST page of results.
+        // Return the complete ranked ID list for the native WordPress adapter.
         $visible = $found['rows'];
         if ($idsOnly) {
             return array_map('intval', array_column($visible, 'post_id'));

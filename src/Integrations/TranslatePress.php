@@ -72,7 +72,7 @@ final class TranslatePress
                 }
             }
         }
-        // Replace source spans only, preserving word boundaries and avoiding recursive translation.
+        // Replace the original source spans once, respecting word boundaries.
         foreach ($plain as $source => $text) {
             $plain[$source] = self::replace($text, $replacements);
         }
@@ -94,7 +94,7 @@ final class TranslatePress
                 $spans[] = ['start' => $offset, 'end' => $end, 'value' => $translated];
             }
         }
-        // Work backwards so replacements cannot move the offsets of earlier spans.
+        // Work backwards to keep earlier span offsets intact.
         usort($spans, static fn($a, $b) => $b['start'] <=> $a['start']);
         foreach ($spans as $span) {
             $text = substr_replace($text, $span['value'], $span['start'], $span['end'] - $span['start']);

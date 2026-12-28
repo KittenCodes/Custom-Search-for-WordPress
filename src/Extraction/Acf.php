@@ -28,7 +28,7 @@ final class Acf
             if (strpos($key, '_') === 0 || !isset($values['_' . $key])) {
                 continue;
             }
-            // Match the field key rather than the meta name, including repeater rows.
+            // Match by ACF field key, including repeater rows.
             $reference = $values['_' . $key];
             if (!is_string($reference) || !in_array($reference, $selected, true)) {
                 continue;

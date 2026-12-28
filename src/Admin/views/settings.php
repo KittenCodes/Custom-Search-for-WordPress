@@ -35,7 +35,7 @@
     <div class="socs-panel">
         <div class="socs-panel-title"><span class="socs-icon-tile"><?php self::icon('admin-site-alt3'); ?></span><div><h3>Website search</h3><p>Connect the index to the way visitors already search your site.</p></div></div>
         <label class="socs-setting-option"><input type="checkbox" name="socs_settings[native_search]" value="1" <?php checked($settings['native_search']); ?>><span><strong>Use for existing WordPress search forms</strong><span>Replaces normal <code>?s=...</code> searches while keeping your search form and results template. Admin searches and unrelated content lists stay unchanged.</span></span></label>
-        <label class="socs-setting-option"><input type="checkbox" name="socs_settings[public]" value="1" <?php checked($settings['public']); ?>><span><strong>Enable the optional public endpoint and search form</strong><span>Use <code>[custom_search]</code> in a page or Oxygen shortcode element. This is not needed for existing WordPress search forms.</span></span></label>
+        <label class="socs-setting-option"><input type="checkbox" name="socs_settings[public]" value="1" <?php checked($settings['public']); ?>><span><strong>Enable the optional public endpoint and search form</strong><span>Use <code>[custom_search]</code> in a page or Oxygen shortcode element. Use this option for a separate search form.</span></span></label>
     </div>
     <div class="socs-save-bar"><p id="socs-save-state" role="status">Changes to content selection require a fresh index.</p><?php submit_button('Save search settings', 'primary', 'submit', false); ?></div>
 </form>

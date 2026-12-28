@@ -18,7 +18,7 @@ final class Text
         $text = preg_replace('/<\?(?:php|=)?[\s\S]*?\?>/i', ' ', $text);
         $text = preg_replace('/<(script|style|svg|iframe)\b[^>]*>[\s\S]*?<\/\1>/i', ' ', $text);
         $text = preg_replace('/<!--.*?-->/s', ' ', $text);
-        // Remove dynamic placeholders without executing PHP or shortcodes.
+        // Strip PHP and shortcode placeholders from indexed text.
         $text = self::stripDynamic($text);
         $text = preg_replace('/<\/?(?:p|div|br|li|h[1-6]|section|tr)\b[^>]*>/i', ' ', $text);
         $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');

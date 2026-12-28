@@ -1,7 +1,7 @@
 <?php
 namespace SO\CustomSearch;
 
-/** Explicit, one-way phrase rules. No fuzzy matching or recursive expansion. */
+/** Match explicit, one-way whole-word and phrase rules. */
 final class SearchRules
 {
     public const LIMIT = 100;

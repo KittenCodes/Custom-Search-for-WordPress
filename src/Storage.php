@@ -63,7 +63,7 @@ final class Storage
         $old = self::table('previous');
         self::execute("DROP TABLE IF EXISTS $old");
         self::execute("RENAME TABLE $live TO $old, $build TO $live");
-        // A failed cleanup does not undo the successful, atomic publication.
+        // Publication remains valid if cleanup fails.
         global $wpdb;
         $wpdb->query("DROP TABLE IF EXISTS $old");
     }

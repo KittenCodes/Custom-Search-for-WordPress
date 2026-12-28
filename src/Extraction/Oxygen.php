@@ -24,7 +24,7 @@ final class Oxygen
             return;
         }
         $options = $node['options'] ?? [];
-        // Conditions can depend on membership or a visitor's tags. Do not index that branch.
+        // Skip conditional branches that can depend on membership or visitor tags.
         if (!empty($options['globalConditions']) || !empty($options['original']['globalConditions'])
             || !empty($options['globalconditions']) || !empty($options['original']['globalconditions'])) {
             return;

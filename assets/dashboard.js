@@ -17,7 +17,7 @@
     showSection();
     window.addEventListener('hashchange', () => showSection(true));
 
-    // Browser-provided language names avoid another library or a network request.
+    // Use the browser’s locale names.
     let languageNames;
     try { languageNames = new Intl.DisplayNames(['en'], { type: 'language' }); } catch (_) { /* Codes remain a usable fallback. */ }
     const languageLabel = code => {

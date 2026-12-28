@@ -4,7 +4,7 @@ namespace SO\CustomSearch\Integrations;
 use SO\CustomSearch\Search;
 use SO\CustomSearch\Settings;
 
-/** Use indexed matches in the normal front-end search without replacing its template. */
+/** Use indexed matches with the existing front-end search template. */
 final class WordPressSearch
 {
     private \SplObjectStorage $queries;
@@ -34,7 +34,7 @@ final class WordPressSearch
     private function handles(\WP_Query $query): bool
     {
         if (!$query->is_search() || empty(Settings::get()['native_search'])) { return false; }
-        // The marker is context, not authority: every new query reruns access checks.
+        // Run access checks again for every new query.
         $gridSearch = function_exists('wpgb_get_main_query_vars') && $query->get('_socs_grid_search') === '1';
         return $gridSearch || (!is_admin() && !(defined('REST_REQUEST') && REST_REQUEST) && $query->is_main_query());
     }
@@ -93,7 +93,7 @@ final class WordPressSearch
             $query->set('_socs_fallback_matches', $search->fallbackMatches);
             $query->set('_socs_search_language', $language);
         } catch (\Throwable $error) {
-            // Never broaden a failed indexed query into unrestricted native matches.
+            // Return an empty result set when an indexed query fails.
             update_option('socs_search_error', $error->getMessage(), false);
             $ids = [];
         }

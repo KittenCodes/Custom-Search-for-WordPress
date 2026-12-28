@@ -6,7 +6,7 @@
         <div class="socs-controls"><input type="search" id="socs-exclusion-query" name="q" maxlength="200" placeholder="Search by title or WordPress content…"><button type="submit" class="button button-secondary">Find posts</button></div>
         <label class="socs-exclusion-filter"><input type="checkbox" name="excluded" value="1" checked> Show excluded posts only</label>
     </form>
-    <p class="socs-note">Untick “Show excluded posts only” to find content to exclude. Each change saves immediately, independently of the settings below. This does not hide the page itself or change its Google indexing settings.</p>
+    <p class="socs-note">Untick “Show excluded posts only” to find content to exclude. Each change saves immediately, independently of the settings below. The flag controls inclusion in site search.</p>
     <p id="socs-exclusion-message" role="status" aria-live="polite"></p>
     <div id="socs-exclusion-list"></div>
     <nav class="socs-exclusion-pagination" aria-label="Post exclusion pages"></nav>

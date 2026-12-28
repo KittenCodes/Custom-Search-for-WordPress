@@ -1,7 +1,7 @@
 <?php defined('ABSPATH') || exit; ?>
 <div class="socs-panel" id="socs-rules">
     <div class="socs-panel-title"><span class="socs-icon-tile"><?php self::icon('editor-spellcheck'); ?></span><div><h3>Global phrases &amp; synonyms</h3><p>Help visitors find familiar names, abbreviations and common misspellings.</p></div></div>
-    <p class="socs-note" id="socs-rules-help">For example: <strong>FAQ → Frequently asked questions</strong> (also search for), or <strong>calender → calendar</strong> (replace with). Rules apply across languages and take effect when saved, without rebuilding the index.</p>
+    <p class="socs-note" id="socs-rules-help">For example: <strong>FAQ → Frequently asked questions</strong> (also search for), or <strong>calender → calendar</strong> (replace with). Rules apply across languages and take effect when saved.</p>
     <div id="socs-rule-rows" aria-describedby="socs-rules-help">
     <?php
     $ruleRows = $settings['rules'] ?: [['from' => '', 'to' => '', 'mode' => 'also']];
@@ -19,5 +19,5 @@
     <template id="socs-rule-template"><?php $renderRule('__INDEX__', ['from' => '', 'to' => '', 'mode' => 'also']); ?></template>
     <button type="button" class="button" id="socs-add-rule">Add rule</button>
     <span id="socs-rule-count" role="status"></span>
-    <details class="socs-rule-help"><summary>How rules match</summary><p>Rules match whole words or phrases, ignoring capitals and punctuation, including within longer searches. They work one way: add another rule for the reverse direction. The longest overlapping phrase wins. Replacements are not processed again, so rules cannot loop. Up to 100 rules, with 10 words / 120 characters per phrase. Wildcards and automatic spelling suggestions are not used.</p></details>
+    <details class="socs-rule-help"><summary>How rules match</summary><p>Rules match whole words or phrases, ignoring capitals and punctuation, including within longer searches. They work one way: add another rule for the reverse direction. The longest overlapping phrase wins. Each replacement is applied once. Up to 100 rules, with 10 words / 120 characters per phrase.</p></details>
 </div>

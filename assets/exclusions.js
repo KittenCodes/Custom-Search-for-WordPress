@@ -8,6 +8,7 @@
     const pagination = root.querySelector('nav');
     let loaded = false;
     let requestNumber = 0;
+    // Keep the list in place while a checkbox update is being saved.
     let saving = 0;
     const request = async (path, options = {}) => {
         const response = await fetch(socsConfig.url + path, {

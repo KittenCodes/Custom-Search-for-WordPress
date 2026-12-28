@@ -83,6 +83,7 @@ final class Storage
         return (bool) $wpdb->get_var('SELECT 1 FROM ' . self::table() . ' LIMIT 1');
     }
 
+    /** The unique post/language key replaces stale text when a post is reindexed. */
     public static function save(int $postId, string $language, array $sources, int $translated, string $generation, string $target = 'documents'): void
     {
         global $wpdb;

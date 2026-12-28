@@ -19,6 +19,7 @@ final class Frontend
     {
         wp_enqueue_style('socs', plugins_url('assets/search.css', SOCS_FILE), [], SOCS_VERSION);
         wp_enqueue_script('socs-search', plugins_url('assets/search.js', SOCS_FILE), [], SOCS_VERSION . '.' . filemtime(dirname(SOCS_FILE) . '/assets/search.js'), true);
+        // REST cookie authentication needs a nonce to identify the current visitor.
         wp_localize_script('socs-search', 'socsConfig', [
             'url' => esc_url_raw(rest_url('socs/v1/')), 'nonce' => is_user_logged_in() ? wp_create_nonce('wp_rest') : '',
         ]);

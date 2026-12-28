@@ -31,7 +31,7 @@ final class TranslatePress
         return in_array($TRP_LANGUAGE, $this->languages(), true) ? $TRP_LANGUAGE : $this->defaultLanguage();
     }
 
-    /** Resolve only existing translations of strings actually extracted from this post. */
+    /** Look up saved translations for this post's extracted strings. */
     public function translate(array $sources, string $language): array
     {
         $plain = Extractor::plain($sources);
@@ -94,6 +94,7 @@ final class TranslatePress
                 $spans[] = ['start' => $offset, 'end' => $end, 'value' => $translated];
             }
         }
+        // Work backwards so replacements cannot move the offsets of earlier spans.
         usort($spans, static fn($a, $b) => $b['start'] <=> $a['start']);
         foreach ($spans as $span) {
             $text = substr_replace($text, $span['value'], $span['start'], $span['end'] - $span['start']);

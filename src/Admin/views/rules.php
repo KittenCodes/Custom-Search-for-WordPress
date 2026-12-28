@@ -1,15 +1,15 @@
 <?php defined('ABSPATH') || exit; ?>
 <div class="socs-panel" id="socs-rules">
     <div class="socs-panel-title"><span class="socs-icon-tile"><?php self::icon('editor-spellcheck'); ?></span><div><h3>Global phrases &amp; synonyms</h3><p>Help visitors find familiar names, abbreviations and common misspellings.</p></div></div>
-    <p class="socs-note" id="socs-rules-help">For example: <strong>TTTE → Talk To The Entities</strong> (also search for), or <strong>concsiousness → consciousness</strong> (replace with). Rules apply across languages and take effect when saved—no rebuild needed.</p>
+    <p class="socs-note" id="socs-rules-help">For example: <strong>FAQ → Frequently asked questions</strong> (also search for), or <strong>calender → calendar</strong> (replace with). Rules apply across languages and take effect when saved, without rebuilding the index.</p>
     <div id="socs-rule-rows" aria-describedby="socs-rules-help">
     <?php
     $ruleRows = $settings['rules'] ?: [['from' => '', 'to' => '', 'mode' => 'also']];
     $renderRule = static function ($number, $rule) { ?>
         <div class="socs-rule-row">
-            <label>When someone searches for<input type="text" name="socs_settings[rules][<?php echo esc_attr($number); ?>][from]" value="<?php echo esc_attr($rule['from']); ?>" maxlength="120" placeholder="e.g. TTTE" autocomplete="off"></label>
+            <label>When someone searches for<input type="text" name="socs_settings[rules][<?php echo esc_attr($number); ?>][from]" value="<?php echo esc_attr($rule['from']); ?>" maxlength="120" placeholder="e.g. FAQ" autocomplete="off"></label>
             <label>Action<select name="socs_settings[rules][<?php echo esc_attr($number); ?>][mode]"><option value="also" <?php selected($rule['mode'], 'also'); ?>>Also search for</option><option value="replace" <?php selected($rule['mode'], 'replace'); ?>>Replace with</option></select></label>
-            <label>Phrase<input type="text" name="socs_settings[rules][<?php echo esc_attr($number); ?>][to]" value="<?php echo esc_attr($rule['to']); ?>" maxlength="120" placeholder="e.g. Talk To The Entities" autocomplete="off"></label>
+            <label>Phrase<input type="text" name="socs_settings[rules][<?php echo esc_attr($number); ?>][to]" value="<?php echo esc_attr($rule['to']); ?>" maxlength="120" placeholder="e.g. Frequently asked questions" autocomplete="off"></label>
             <button type="button" class="button socs-remove-rule" aria-label="Remove phrase rule">Remove</button>
         </div>
     <?php };

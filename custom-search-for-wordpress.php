@@ -24,6 +24,7 @@ define('SOCS_VERSION', '0.1.7');
 define('SOCS_INDEX_VERSION', '0.1.0');
 define('SOCS_FILE', __FILE__);
 
+// Keep the original namespace so existing hooks and integrations can still resolve these classes.
 spl_autoload_register(static function ($class) {
     $prefix = 'SO\\CustomSearch\\';
     if (strpos($class, $prefix) !== 0) {

@@ -49,7 +49,7 @@ $finish = static function ($indexer) use ($assert) {
 try {
     delete_option('socs_build');
     delete_option('socs_rebuild_requested');
-    do_action('update_option_' . Settings::OPTION, $settings, array_merge($settings, ['rules' => [['from' => 'TTTE', 'to' => 'Talk To The Entities', 'mode' => 'also']]]));
+    do_action('update_option_' . Settings::OPTION, $settings, array_merge($settings, ['rules' => [['from' => 'FAQ', 'to' => 'Frequently asked questions', 'mode' => 'also']]]));
     $assert(!get_option('socs_rebuild_requested'), 'Saving phrase rules does not schedule an index rebuild');
     Storage::install();
     $first = $make('Amber lighthouse');

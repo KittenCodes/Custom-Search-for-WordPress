@@ -27,7 +27,7 @@ WooCommerce catalog visibility, WooCommerce Memberships and WP Fusion restrictio
 
 ## Global phrases & synonyms
 
-In **Settings**, add abbreviations, alternative names or known misspellings. Choose **Also search for** to include both terms, or **Replace with** to use the replacement only. For example, `TTTE → Talk To The Entities` or `concsiousness → consciousness`. Save to apply immediately, without rebuilding. Rules work one way across languages, match whole words/phrases regardless of capitals, and do not support wildcards. Longer overlapping phrases take priority; replacements do not trigger further rules.
+In **Settings**, add abbreviations, alternative names or known misspellings. Choose **Also search for** to include both terms, or **Replace with** to use the replacement only. For example, `FAQ → Frequently asked questions` or `calender → calendar`. Save to apply immediately, without rebuilding. Rules work one way across languages, match whole words/phrases regardless of capitals, and do not support wildcards. Longer overlapping phrases take priority; replacements do not trigger further rules.
 
 ## Automatic updates
 
@@ -38,3 +38,16 @@ Your host must allow background requests to the site's own `wp-admin/admin-ajax.
 ## Requirements
 
 WordPress 6.4+, PHP 8.0+ with mbstring and DOM, and MySQL/MariaDB with InnoDB FULLTEXT support. ACF, Oxygen Classic and TranslatePress are optional integrations.
+
+## Development
+
+The index stores one document per post and language. Search checks the current visitor's access before returning matches, including results from an older index. The `SO\CustomSearch` PHP namespace and `socs_*` identifiers are retained for compatibility with earlier versions; site-specific post types, fields and phrase rules are configured in WordPress.
+
+The integration tests require a disposable local WordPress installation (`WP_ENVIRONMENT_TYPE=local`) with this plugin, ACF and TranslatePress active. Enable French and German translations, with English (US) as the default language. Run from the WordPress directory:
+
+```sh
+wp eval-file wp-content/plugins/custom-search-for-wordpress/tests/integration.php
+wp eval-file wp-content/plugins/custom-search-for-wordpress/tests/rebuild.php
+```
+
+If WP Grid Builder is active, the integration tests also exercise its query and facet handling. Both scripts create temporary posts and alter index state; do not run them on a production database.

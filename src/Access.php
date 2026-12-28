@@ -1,6 +1,7 @@
 <?php
 namespace SO\CustomSearch;
 
+/** Eligibility for indexing and access to results are checked separately. */
 final class Access
 {
     public static function indexable(\WP_Post $post): bool
@@ -19,7 +20,7 @@ final class Access
         }
         if (function_exists('wc_memberships_is_post_content_restricted') && wc_memberships_is_post_content_restricted($post->ID)) {
             if (!wc_memberships_user_can(get_current_user_id(), 'view', ['post' => $post->ID])) {
-                // Match WooCommerce's public listings without exposing restricted body text.
+                // A restricted page may still match its title when Memberships hides content only.
                 if ($post->post_type !== 'page' || !$titleMatches
                     || get_option('wc_memberships_restriction_mode', 'hide_content') !== 'hide_content') {
                     return false;

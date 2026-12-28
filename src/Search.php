@@ -55,6 +55,7 @@ final class Search
         } finally {
             $wpdb->suppress_errors($suppress);
         }
+        // The native WordPress adapter needs the complete ranked ID list, not a REST page of results.
         $visible = $found['rows'];
         if ($idsOnly) {
             return array_map('intval', array_column($visible, 'post_id'));

@@ -3,6 +3,7 @@ namespace SO\CustomSearch\Extraction;
 
 use SO\CustomSearch\Settings;
 
+/** Retain raw source fragments for translation before preparing the searchable text. */
 final class Extractor
 {
     public function extract(\WP_Post $post): array

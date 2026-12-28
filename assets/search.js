@@ -6,6 +6,7 @@
         const message = root.querySelector('.socs-message');
         const pagination = root.querySelector('.socs-pagination');
         let controller;
+        // Ignore responses from a search superseded by another request.
         let sequence = 0;
         const search = async page => {
             controller?.abort();

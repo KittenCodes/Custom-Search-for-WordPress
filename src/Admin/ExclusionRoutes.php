@@ -4,6 +4,7 @@ namespace SO\CustomSearch\Admin;
 use SO\CustomSearch\Exclusions;
 use SO\CustomSearch\Settings;
 
+/** Admin-only endpoints for finding and excluding posts, including drafts. */
 final class ExclusionRoutes
 {
     public function register(): void
@@ -40,6 +41,7 @@ final class ExclusionRoutes
         ];
         if ($request['excluded']) { $args['meta_query'] = [['key' => Exclusions::META, 'value' => '1']]; }
         if (!$args['post_type']) { return self::response(['posts' => [], 'pages' => 0, 'total' => 0]); }
+        // Site-wide settings access does not necessarily grant permission to edit every post.
         $query = new \WP_Query($args);
         $posts = [];
         foreach ($query->posts as $post) {

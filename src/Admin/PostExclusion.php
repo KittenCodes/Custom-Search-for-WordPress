@@ -4,6 +4,7 @@ namespace SO\CustomSearch\Admin;
 use SO\CustomSearch\Exclusions;
 use SO\CustomSearch\Settings;
 
+/** Expose the same exclusion flag in both WordPress editors. */
 final class PostExclusion
 {
     public function register(): void
@@ -21,6 +22,7 @@ final class PostExclusion
             <div class="misc-pub-section"><label><input type="checkbox" name="socs_excluded" value="1" <?php checked(Exclusions::contains($post->ID)); ?>> Exclude from site search</label><p class="description">Custom Search for WordPress only. Applies to every language.</p></div>
             <?php
         });
+        // The block editor saves through the registered REST field; this handles the classic form.
         add_action('save_post', static function ($id) {
             if (wp_is_post_revision($id) || wp_is_post_autosave($id) || (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE)) { return; }
             if (!isset($_POST['socs_exclude_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['socs_exclude_nonce'])), 'socs_exclude_' . $id)) { return; }

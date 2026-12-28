@@ -66,6 +66,7 @@ final class Plugin
             }, 100, 3);
         }
         add_action('before_delete_post', [Storage::class, 'delete']);
+        // Queue once per post after its content and metadata have been saved.
         add_action('shutdown', static function () use ($indexer) {
             foreach (array_keys(self::$dirty) as $id) {
                 $indexer->enqueue($id);

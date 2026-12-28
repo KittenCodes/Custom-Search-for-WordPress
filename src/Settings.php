@@ -54,6 +54,7 @@ final class Settings
         ];
     }
 
+    /** Only settings that affect stored documents belong in the index hash. */
     public static function hash(): string
     {
         $settings = self::get();

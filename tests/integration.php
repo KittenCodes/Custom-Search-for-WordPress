@@ -1,5 +1,5 @@
 <?php
-/** Run using wp eval-file on a local WordPress test site with ACF and this plugin active. */
+/** Run with wp eval-file on a local WordPress site with ACF, TranslatePress and this plugin active. */
 use SO\CustomSearch\Access;
 use SO\CustomSearch\Extraction\Acf;
 use SO\CustomSearch\Extraction\Oxygen;
@@ -160,41 +160,41 @@ try {
     };
     try {
         foreach ([$first, $second] as $id) {
-            Storage::save($id, 'fr_FR', ['title' => 'Titre français', 'content' => '', 'acf' => '', 'oxygen' => 'J’ai commencé à faciliter Access Consciousness.'], 1, 'test');
+            Storage::save($id, 'fr_FR', ['title' => 'Titre français', 'content' => '', 'acf' => '', 'oxygen' => 'Je prépare des biscuits maison croustillants.'], 1, 'test');
         }
         add_filter('query', $watchDictionary);
-        $fq1 = $native(['s' => 'faciliter Access Consciousness', 'paged' => 1]);
-        $fq2 = $native(['s' => 'faciliter Access Consciousness', 'paged' => 2]);
+        $fq1 = $native(['s' => 'biscuits maison croustillants', 'paged' => 1]);
+        $fq2 = $native(['s' => 'biscuits maison croustillants', 'paged' => 2]);
         $assert((int) $fq1->found_posts === 2 && in_array($fq1->posts[0]->ID, [$first, $second], true), 'French WordPress search uses the translated index');
-        $assert($fq1->get('s') === 'faciliter Access Consciousness', 'TranslatePress cannot clear the indexed search phrase');
+        $assert($fq1->get('s') === 'biscuits maison croustillants', 'TranslatePress cannot clear the indexed search phrase');
         $assert($fq1->posts[0]->ID !== $fq2->posts[0]->ID, 'French WordPress search keeps pagination');
         $assert($dictionaryReads === 0, 'French search does not run a second TranslatePress dictionary search');
         $tpSearch = TRP_Translate_Press::get_trp_instance()->get_component('search');
         $assert(has_action('pre_get_posts', [$tpSearch, 'trp_search_filter']) !== false, 'TranslatePress search hook is restored for other queries');
-        $assert(!$search->run('faciliter Access Consciousness', 'fr_FR')['language_fallback'], 'Current-language matches do not trigger cross-language work');
+        $assert(!$search->run('biscuits maison croustillants', 'fr_FR')['language_fallback'], 'Current-language matches do not trigger cross-language work');
         $GLOBALS['TRP_LANGUAGE'] = 'en_US';
-        $cross = $search->run('faciliter Access Consciousness', 'en_US');
+        $cross = $search->run('biscuits maison croustillants', 'en_US');
         $assert($cross['total'] === 2 && $cross['language_fallback'], 'English search falls back to saved French content' . ($cross['total'] === 2 ? '' : ': ' . wp_json_encode($cross)));
         $assert($cross['results'][0]['language'] === 'fr_FR' && str_contains($cross['results'][0]['url'], '/fr/'), 'Fallback results carry the matching language and translated URL');
-        $assert($search->run('faciliter Access Consciousness', 'en_US', 1, 10, [], false, false)['total'] === 0, 'Cross-language lookup can be disabled for baseline measurements');
-        Storage::save($first, 'de_DE', ['title' => 'Other language', 'content' => 'faciliter Access Consciousness', 'acf' => '', 'oxygen' => ''], 1, 'test');
-        $cross = $search->run('faciliter Access Consciousness', 'en_US');
+        $assert($search->run('biscuits maison croustillants', 'en_US', 1, 10, [], false, false)['total'] === 0, 'Cross-language lookup can be disabled for baseline measurements');
+        Storage::save($first, 'de_DE', ['title' => 'Other language', 'content' => 'biscuits maison croustillants', 'acf' => '', 'oxygen' => ''], 1, 'test');
+        $cross = $search->run('biscuits maison croustillants', 'en_US');
         $assert($cross['total'] === 2 && count(array_unique(array_column($cross['results'], 'id'))) === 2, 'Multiple matching languages return each post only once');
-        $cp1 = $search->run('faciliter Access Consciousness', 'en_US', 1, 1);
-        $cp2 = $search->run('faciliter Access Consciousness', 'en_US', 2, 1);
+        $cp1 = $search->run('biscuits maison croustillants', 'en_US', 1, 1);
+        $cp2 = $search->run('biscuits maison croustillants', 'en_US', 2, 1);
         $assert($cp1['pages'] === 2 && $cp1['results'][0]['id'] !== $cp2['results'][0]['id'], 'Fallback pagination is stable after deduplication');
         Storage::save($third, 'fr_FR', ['title' => 'CJK fixture', 'content' => '京都', 'acf' => '', 'oxygen' => ''], 1, 'test');
         $assert($search->run('京都', 'en_US')['results'][0]['id'] === $third, 'CJK terms can use the cross-language compact lookup');
         $put($first, SO\CustomSearch\Exclusions::META, '1');
         try {
-            $assert(!in_array($first, array_column($search->run('faciliter Access Consciousness', 'en_US')['results'], 'id'), true), 'Fallback rejects excluded posts even with stale language documents');
+            $assert(!in_array($first, array_column($search->run('biscuits maison croustillants', 'en_US')['results'], 'id'), true), 'Fallback rejects excluded posts even with stale language documents');
         } finally {
             $wpdb->delete($wpdb->postmeta, ['post_id' => $first, 'meta_key' => SO\CustomSearch\Exclusions::META]);
             wp_cache_delete($first, 'post_meta');
         }
         $denyCross = static fn($allowed, $post) => $post->ID === $second ? false : $allowed;
         add_filter('socs_can_view_post', $denyCross, 10, 2);
-        try { $assert($search->run('faciliter Access Consciousness', 'en_US')['total'] === 1, 'Fallback cannot expose restricted posts'); }
+        try { $assert($search->run('biscuits maison croustillants', 'en_US')['total'] === 1, 'Fallback cannot expose restricted posts'); }
         finally { remove_filter('socs_can_view_post', $denyCross, 10); }
         $lookupCount = 0;
         $watchIndex = static function ($sql) use (&$lookupCount) {
@@ -207,16 +207,16 @@ try {
             $assert($miss['total'] === 0 && $lookupCount <= 4, 'Complete miss uses at most four index lookups across all languages');
         } finally { remove_filter('query', $watchIndex); }
         $assert($dictionaryReads === 0, 'Cross-language search does not scan TranslatePress dictionaries');
-        $crossNative = $native(['s' => 'faciliter Access Consciousness']);
+        $crossNative = $native(['s' => 'biscuits maison croustillants']);
         $assert((int) $crossNative->found_posts === 2 && $crossNative->get('_socs_fallback_matches'), 'Existing WordPress forms use the language fallback');
-        $fixtureSettings['rules'] = [$rule('FC', 'faciliter Access Consciousness', 'replace')];
-        $ruleNative = $native(['s' => 'FC']);
-        $assert((int) $ruleNative->found_posts === 2 && $ruleNative->get('s') === 'FC', 'Phrase rules work across languages while preserving the visitor query');
+        $fixtureSettings['rules'] = [$rule('BM', 'biscuits maison croustillants', 'replace')];
+        $ruleNative = $native(['s' => 'BM']);
+        $assert((int) $ruleNative->found_posts === 2 && $ruleNative->get('s') === 'BM', 'Phrase rules work across languages while preserving the visitor query');
         if (function_exists('wpgb_get_unfiltered_query_vars')) {
             $assert(count(WP_Grid_Builder\Includes\Helpers::get_post_ids(wpgb_get_unfiltered_query_vars(), -1)) === 2, 'Grid Builder clones apply the same cross-language phrase rules');
         }
         $fixtureSettings['rules'] = [];
-        $crossNative = $native(['s' => 'faciliter Access Consciousness']);
+        $crossNative = $native(['s' => 'biscuits maison croustillants']);
         if (function_exists('wpgb_get_unfiltered_query_vars')) {
             $gridVars = wpgb_get_unfiltered_query_vars();
             $assert(($gridVars['_socs_grid_search'] ?? '') === '1' && count($gridVars['post__in'] ?? []) === 2, 'Grid Builder captures indexed matches before calculating facets');
@@ -250,7 +250,7 @@ try {
             $fixtureSettings['native_search'] = false;
             try { $assert(!(new WP_Query($gridVars))->posts, 'Disabling native search also disables the Grid Builder bridge'); }
             finally { $fixtureSettings['native_search'] = true; }
-            $assert(!(new WP_Query(['s' => 'faciliter Access Consciousness', 'post_type' => 'socs_fixture']))->posts, 'Unmarked secondary searches remain untouched with Grid Builder active');
+            $assert(!(new WP_Query(['s' => 'biscuits maison croustillants', 'post_type' => 'socs_fixture']))->posts, 'Unmarked secondary searches remain untouched with Grid Builder active');
             $gridFiltered->query(array_merge($gridVars, ['s' => 'nothingmatcheszzxyz']));
             $assert(!$gridFiltered->posts, 'Reusing a query object recalculates matches');
         }
